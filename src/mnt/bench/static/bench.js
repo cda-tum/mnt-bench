@@ -177,7 +177,7 @@
       appendText(name, "span", description, "benchmark-type");
       const library = appendText(row, "td", "");
       appendText(library, "span", record[2] || "—", record[2] ? "library-label" + (record[2] === "Bestagon" ? " sidb" : "") : "muted");
-      const clock = appendText(row, "td", record[3] === "best" ? "Archived best" : record[3] || "—", "clock-label");
+      const clock = appendText(row, "td", record[3] === "best" ? "Best available" : record[3] || "—", "clock-label");
       if (inputRows) appendText(clock, "span", inputRows + (inputRows === "1" ? " input row" : " input rows"), "benchmark-type");
       const algorithm = appendText(row, "td", record[4] || "—");
       const variant = [

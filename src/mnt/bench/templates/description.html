@@ -101,21 +101,21 @@
         The filenames describe the configuration of each layout.
       </p>
       <p id="gate-networks">
-        A function can use several gate networks. For example, the QCA ONE files
-        <code>xor2_…</code> and <code>xor_…</code> implement XOR with four and five logic gates, respectively.
-        Within a function and gate library, matching network numbers mean the gate types and connections
-        agree after ignoring wire buffers and pin names. Gate counts exclude wires and I/O pins.
+        Within a function and gate library, matching gate network numbers mean that gate types
+        and connections agree after ignoring wire buffers and pin names. Gate counts exclude
+        wires and I/O pins. Select <strong>Match Exact's network</strong> to compare layouts
+        with the same gate network and clocking scheme as an Exact result.
       </p>
       <p>
-        Select <strong>Match Exact's network</strong> to compare layouts with the same gate network
-        and clocking scheme as an Exact result. Check the input rows for Bestagon, too.
-        Placing inputs across several rows can reduce the width even with the same gates.
+        Where both Exact and GOLD results are available, the layouts share a mapping and I/O rules.
+        QCA ONE with 2DDWave places inputs on the top or left edge and outputs on the bottom or right.
+        Bestagon with ROW places inputs in the first row and outputs in the last.
+        For QCA ONE XOR on 2DDWave, Exact (3 × 6) and area-directed GOLD (6 × 3) both use 18 tiles.
       </p>
       <p>
-        The complete archive preserves the original files. The explorer omits eight QCA ONE full-adder
-        layouts with unsupported XOR gates, <code>c5315_ONE_BEST.fgl</code> with missing gate inputs,
+        The explorer omits two legacy files from the complete archive,
+        <code>c5315_ONE_BEST.fgl</code> with missing gate inputs
         and <code>router_ONE_BEST.fgl</code> because it disagrees with <code>router.v</code>.
-        “Smallest layouts only” uses the smallest remaining area for each function and library.
       </p>
       <p class="notice">
         Not every benchmark is necessarily available for every possible

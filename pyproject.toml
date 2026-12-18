@@ -75,6 +75,7 @@ include-package-data = false
     "static/*.png",
     "static/*.svg",
     "static/files/MNTBench_all.zip",
+    "static/files/layouts.xz",
     "static/files/*.json",
     "templates/*.html",
 ]

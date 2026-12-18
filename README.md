@@ -32,15 +32,17 @@ So far, the functions from the following benchmark sets are implemented and prov
 
 Use **Match Exact's network** to select layouts with the same function, gate library, clocking scheme
 and gate connectivity as an Exact layout. This also works when filtering for another algorithm alone.
-Within each function and gate library, the **Gate Network** number groups layouts by gate type and
-connectivity, ignoring wire buffers and pin names. For example, the QCA ONE layouts for `xor2` and
-`xor` use four and five logic gates, respectively. Bestagon's **Input Rows** counts the rows occupied
-by primary inputs. Different I/O constraints can affect area even when the network matches.
+Within each function and gate library, **Gate Network** groups layouts by gate type and connectivity,
+ignoring wire buffers and pin names. **Input Rows** counts the rows occupied by Bestagon inputs.
 
-**Smallest layouts only** compares measured areas across networks and prefers the archived `BEST`
-file on ties. The complete ZIP is unchanged. The explorer excludes eight QCA ONE GOLD full-adder layouts
-with unsupported XOR gates, `c5315_ONE_BEST.fgl` with missing gate inputs, and `router_ONE_BEST.fgl`
-which fails equivalence checking against `router.v`.
+The 39 groups with both Exact and GOLD use the same technology-mapped network and I/O rules within
+each group. For QCA ONE with 2DDWave, inputs lie on the top or left and outputs on the bottom or right.
+For Bestagon with ROW, inputs occupy the first row and outputs the last. For example, QCA ONE XOR
+uses four gates and 18 tiles with both Exact (3 × 6) and area-directed GOLD (6 × 3).
+Layouts with the same area can differ in throughput.
+
+The explorer excludes two legacy entries from the full ZIP,
+`c5315_ONE_BEST.fgl` with missing gate inputs and `router_ONE_BEST.fgl` which fails equivalence checking.
 
 Maintainers can rebuild the network metadata offline with
 `uv run tools/index_networks.py ~/.mntbench/MNTBench_all.zip` using the verified archive.
@@ -147,11 +149,14 @@ mnt.bench
 
 This first searches for the most recent version of the benchmark files on GitHub and offers to download them.
 The archive is stored in `~/.mntbench` by default. Afterwards, the webserver is started locally.
-The package includes an empty `MNTBench_all.zip` placeholder; the actual benchmarks are downloaded from the newest
+The package includes an empty `MNTBench_all.zip` placeholder. The benchmarks are downloaded from the newest
 compatible release containing the archive, which may be older than the package release.
-Downloaded and cached archives must match the SHA-256 checksum embedded in the package. A failed download is discarded
-without replacing the existing archive. When publishing new benchmark data, update `BENCHMARK_ARCHIVE_SHA256` in
-`backend.py` from a separately verified release asset; do not trust a checksum fetched alongside the download.
+MNT Bench applies the bundled layout update once to a verified v0.3.0 archive, including an existing
+cache. This needs about 1.8 GB of temporary space. The new archive replaces the cache only after
+its SHA-256 and contents match the packaged checksum and layout index.
+
+Maintainers can reproduce the update with `python tools/build_layout_update.py ORIGINAL.zip REVISED.zip`.
+Use independently verified archives and pin both SHA-256 digests in `backend.py`.
 
 Keep the host's certificate store and each virtual environment's `pip` and `certifi` up to date. MNT Bench requires
 `certifi>=2026.10.19`; pip needs its own update because it bundles a separate certificate store. See the

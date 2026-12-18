@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import lzma
 import os
 import re
 from dataclasses import dataclass
@@ -23,8 +24,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Mapping
 
 
-# Trusted v0.3.0 release asset, shared by subsequent package releases. Never obtain this hash from the download response.
-BENCHMARK_ARCHIVE_SHA256 = "54c3d96c16be67d724037a41a463881d2f3bb64a70c95c8b7773220a4a062a98"
+# The v0.3.0 asset can be upgraded offline. Only the revised archive may be served.
+LEGACY_ARCHIVE_SHA256 = "54c3d96c16be67d724037a41a463881d2f3bb64a70c95c8b7773220a4a062a98"
+BENCHMARK_ARCHIVE_SHA256 = "f23bf6f95063edb6cdaa391d8778b60d6f9150cf075ea5ff2ed933cc7990066a"
+LAYOUT_UPDATE = Path(__file__).parent / "static" / "files" / "layouts.xz"
 
 
 def _archive_sha256(path: Path) -> str:
@@ -33,6 +36,46 @@ def _archive_sha256(path: Path) -> str:
         for chunk in iter(lambda: archive.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _validate_archive(path: Path, checksum: str, expected_sizes: Mapping[str, int] | None) -> None:
+    if checksum != BENCHMARK_ARCHIVE_SHA256:
+        msg = "Benchmark archive has an unexpected SHA-256 checksum."
+        raise BadZipFile(msg)
+    with ZipFile(path) as archive:
+        entries = archive.infolist()
+        sizes = {entry.filename: entry.file_size for entry in entries}
+        if not sizes or len(entries) != len(sizes) or (expected_sizes is not None and sizes != expected_sizes):
+            msg = "Benchmark archive does not match this MNT Bench release."
+            raise BadZipFile(msg)
+
+
+def _prepare_archive(path: Path, checksum: str, expected_sizes: Mapping[str, int] | None) -> None:
+    """Upgrade the verified v0.3.0 ZIP once, without decompressing unchanged layouts."""
+    if checksum != LEGACY_ARCHIVE_SHA256:
+        _validate_archive(path, checksum, expected_sizes)
+        return
+
+    descriptor, filename = mkstemp(dir=path.parent, prefix=".MNTBench-", suffix=".zip.part")
+    staged = Path(filename)
+    try:
+        with os.fdopen(descriptor, "wb") as output, path.open("rb") as source, lzma.open(LAYOUT_UPDATE) as update:
+            # tools/build_layout_update.py emits a literal block followed by a byte range to copy.
+            while header := update.readline():
+                literal_size, offset, remaining = map(int, header.split())
+                output.write(update.read(literal_size))
+                source.seek(offset)
+                while remaining:
+                    chunk = source.read(min(remaining, 1024 * 1024))
+                    if not chunk:
+                        msg = "Unexpected end of the original benchmark archive."
+                        raise BadZipFile(msg)
+                    output.write(chunk)
+                    remaining -= len(chunk)
+        _validate_archive(staged, _archive_sha256(staged), expected_sizes)
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 @dataclass
@@ -456,16 +499,8 @@ class Backend:
         local_benchmarks_available = False
         if huge_zip_path.is_file():
             try:
-                if _archive_sha256(huge_zip_path) != BENCHMARK_ARCHIVE_SHA256:
-                    msg = "Local benchmark archive has an unexpected SHA-256 checksum."
-                    raise BadZipFile(msg)
-                with ZipFile(huge_zip_path) as archive:
-                    archive_entries = archive.infolist()
-                    archive_sizes = {info.filename: info.file_size for info in archive_entries}
-                    local_benchmarks_available = bool(archive_sizes) and (
-                        expected_sizes is None
-                        or (len(archive_entries) == len(expected_sizes) and archive_sizes == expected_sizes)
-                    )
+                _prepare_archive(huge_zip_path, _archive_sha256(huge_zip_path), expected_sizes)
+                local_benchmarks_available = True
             except BadZipFile as error:
                 print(f"Local benchmark archive is invalid. {error}")
 
@@ -548,20 +583,7 @@ class Backend:
                     for data in response.iter_content(chunk_size=1024 * 1024):
                         digest.update(data)
                         progress.update(output.write(data))
-            if digest.hexdigest() != BENCHMARK_ARCHIVE_SHA256:
-                msg = "Downloaded benchmark archive has an unexpected SHA-256 checksum."
-                raise BadZipFile(msg)
-            with ZipFile(temporary_destination) as archive:
-                archive_entries = archive.infolist()
-                archive_sizes = {info.filename: info.file_size for info in archive_entries}
-                if not archive_sizes:
-                    msg = "Downloaded benchmark archive is empty."
-                    raise BadZipFile(msg)
-                if expected_sizes is not None and (
-                    len(archive_entries) != len(expected_sizes) or archive_sizes != expected_sizes
-                ):
-                    msg = "Downloaded benchmark archive does not match this MNT Bench release."
-                    raise BadZipFile(msg)
+            _prepare_archive(temporary_destination, digest.hexdigest(), expected_sizes)
             temporary_destination.replace(destination)
         finally:
             temporary_destination.unlink(missing_ok=True)
@@ -595,7 +617,6 @@ class Backend:
             specs = filename.split(".", maxsplit=1)[0].lower().split("_")
 
             benchmark = "_".join(specs[0 : -(2 if is_best_fgl else 6)])
-            # The function selector includes both decompositions. network_id distinguishes them.
             if benchmark == "xor":
                 benchmark = "xor2"
             library, clocking_scheme, *additional_specs = specs[-2:] if is_best_fgl else specs[-6:]

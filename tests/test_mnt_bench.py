@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import lzma
 from contextlib import contextmanager
 from dataclasses import replace
 from importlib import metadata, resources
@@ -113,7 +114,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 x=3,
                 y=4,
                 area=12,
-                size_compressed=517,
+                size_compressed=511,
                 size_uncompressed=3513,
                 filename="mux21_ONE_2DDWave_exact_UnOpt_UnOrd_area.fgl",
                 network_id=1,
@@ -134,7 +135,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 x=4,
                 y=3,
                 area=12,
-                size_compressed=518,
+                size_compressed=512,
                 size_uncompressed=3513,
                 filename="mux21_ONE_2DDWave_ortho_Opt_Ord_none.fgl",
                 network_id=1,
@@ -155,7 +156,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 x=9,
                 y=21,
                 area=189,
-                size_compressed=1312,
+                size_compressed=1306,
                 size_uncompressed=18296,
                 filename="parity_Bestagon_ROW_gold_UnOpt_UnOrd_wires.fgl",
                 network_id=2,
@@ -177,7 +178,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 x=6,
                 y=6,
                 area=36,
-                size_compressed=843,
+                size_compressed=837,
                 size_uncompressed=10421,
                 filename="t_ONE_USE_exact_UnOpt_UnOrd_area.fgl",
                 network_id=1,
@@ -185,7 +186,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
             ),
         ),
         (
-            "xor_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
+            "xor2_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
             backend_module.ParsedBenchmarkName(
                 benchmark="xor2",
                 level="gate",
@@ -195,14 +196,14 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 optimized="unopt",
                 ordered="unord",
                 cost="area",
-                x=5,
+                x=6,
                 y=3,
-                area=15,
-                size_compressed=551,
-                size_uncompressed=4494,
-                filename="xor_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
-                network_id=2,
-                gate_count=5,
+                area=18,
+                size_compressed=564,
+                size_uncompressed=5069,
+                filename="xor2_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
+                network_id=1,
+                gate_count=4,
             ),
         ),
         (
@@ -219,7 +220,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 x="",
                 y="",
                 area="",
-                size_compressed=277,
+                size_compressed=271,
                 size_uncompressed=682,
                 filename="clpl.v",
             ),
@@ -268,6 +269,36 @@ def test_read_mntbench_all_zip(benchmark_directory: Path, monkeypatch: pytest.Mo
     assert bench_backend.read_mntbench_all_zip(str(benchmark_directory), skip_question=True)
     assert previous_archive is not None
     assert previous_archive.fp is None
+
+
+def test_upgrade_cached_archive_offline(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = benchmark_directory / "MNTBench_all.zip"
+    original = path.read_bytes()
+    replacement = BytesIO()
+    with ZipFile(replacement, "w") as archive:
+        archive.writestr("mux21.v", "revised")
+    revised = replacement.getvalue()
+    update = benchmark_directory / "layouts.xz"
+    monkeypatch.setattr(backend_module, "LEGACY_ARCHIVE_SHA256", hashlib.sha256(original).hexdigest())
+    monkeypatch.setattr(backend_module, "BENCHMARK_ARCHIVE_SHA256", hashlib.sha256(revised).hexdigest())
+    monkeypatch.setattr(backend_module, "LAYOUT_UPDATE", update)
+    monkeypatch.setattr(backend_module, "handle_github_api_request", lambda _url: pytest.fail("Unexpected download"))
+
+    # Copy the ZIP signature from the original and supply the new record and directory.
+    patch = f"0 0 4\n{len(revised) - 4} 0 0\n".encode() + revised[4:]
+    update.write_bytes(lzma.compress(patch[:-1]))
+    with pytest.raises(BadZipFile, match="SHA-256"):
+        backend_module._prepare_archive(path, backend_module.LEGACY_ARCHIVE_SHA256, None)
+    assert path.read_bytes() == original
+    assert set(benchmark_directory.iterdir()) == {path, update}
+
+    update.write_bytes(lzma.compress(patch))
+    backend = Backend()
+    backend.layout_dimensions = [{"mux21.v": {"size_uncompressed": 7}}]
+    assert backend.read_mntbench_all_zip(str(benchmark_directory))
+    assert path.read_bytes() == revised
+    assert backend.mntbench_all_zip is not None
+    backend.mntbench_all_zip.close()
 
 
 def test_invalid_local_archive_is_reported(
@@ -436,7 +467,8 @@ def test_compare_archived_networks() -> None:
     xor = {"selectBench_2": "true", "one": "true", "gate": "true"}
     gold = {**xor, "gold": "true", "area": "true"}
     table = backend.get_updated_table(backend.prepare_form_input(gold))
-    assert set(zip(table["network_id"], table["area"], strict=True)) == {(1, 18), (2, 15)}
+    assert len(table) == 2
+    assert set(zip(table["gate_count"], table["area"], strict=True)) == {(4, 18)}
 
     comparison = backend.get_updated_table(backend.prepare_form_input({**gold, "match-exact": "true"}))
     assert len(comparison) == 2
@@ -444,11 +476,28 @@ def test_compare_archived_networks() -> None:
     assert set(backend.prettify_table(comparison)["Gate Network"]) == {1}
 
     smallest = backend.get_updated_table(backend.prepare_form_input({**xor, "best-layout": "true"}))
-    assert smallest["area"].tolist() == [15]
+    assert smallest["area"].tolist() == [16]  # RES, across all clocking schemes
     filenames = set(backend.database["filename"])
     assert "router_ONE_BEST.fgl" not in filenames
     assert "c5315_ONE_BEST.fgl" not in filenames
-    assert not any(name.startswith("FA_ONE_2DDWave_gold_") for name in filenames)
+    assert not any(name.startswith("xor_ONE_") for name in filenames)
+    full_adder = backend.database[backend.database["filename"].str.startswith("FA_ONE_2DDWave_gold_")]
+    assert len(full_adder) == 8
+    assert set(full_adder["gate_count"]) == {15}
+
+    layouts = backend.database[backend.database["clocking_scheme"].isin(["2ddwave", "row"])]
+    groups = layouts.groupby(["benchmark", "library", "clocking_scheme"])
+    matched = 0
+    for _, group in groups:
+        exact = group[group["physical_design_algorithm"] == "exact"]
+        if exact.empty:
+            continue
+        assert group["network_id"].nunique() == group["gate_count"].nunique() == 1
+        assert group["area"].min() == exact.iloc[0]["area"]
+        if exact.iloc[0]["library"] == "bestagon":
+            assert set(group["input_rows"]) == {1}
+        matched += 1
+    assert matched == 39
 
 
 def test_overlapping_downloads_use_private_temporary_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
