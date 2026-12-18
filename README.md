@@ -28,6 +28,24 @@ So far, the functions from the following benchmark sets are implemented and prov
 3. [ISCAS85](https://www.researchgate.net/publication/273775783_A_neutral_netlist_of_10_combinational_benchmark_circuits_and_a_targeted_translator_in_FORTRAN)
 4. [EPFL](https://www.epfl.ch/labs/lsi/page-102566-en-html/benchmarks/)
 
+### Comparing algorithms
+
+Use **Match Exact's network** to select layouts with the same function, gate library, clocking scheme
+and gate connectivity as an Exact layout. This also works when filtering for another algorithm alone.
+Within each function and gate library, the **Gate Network** number groups layouts by gate type and
+connectivity, ignoring wire buffers and pin names. For example, the QCA ONE layouts for `xor2` and
+`xor` use four and five logic gates, respectively. Bestagon's **Input Rows** counts the rows occupied
+by primary inputs. Different I/O constraints can affect area even when the network matches.
+
+**Smallest layouts only** compares measured areas across networks and prefers the archived `BEST`
+file on ties. The complete ZIP is unchanged. The explorer excludes eight QCA ONE GOLD full-adder layouts
+with unsupported XOR gates, `c5315_ONE_BEST.fgl` with missing gate inputs, and `router_ONE_BEST.fgl`
+which fails equivalence checking against `router.v`.
+
+Maintainers can rebuild the network metadata offline with
+`uv run tools/index_networks.py ~/.mntbench/MNTBench_all.zip` using the verified archive.
+The viewer reads the packaged index and does not need igraph.
+
 ## Gate Libraries
 
 So far, MNT Bench supports the following native gate-sets:

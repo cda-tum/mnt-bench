@@ -42,7 +42,7 @@
       </details>
       <div class="best-layout-option">
         <label for="best-layout"><span>{{ icon('layers') }} Smallest layouts only</span><input id="best-layout" name="best-layout" type="checkbox" value="true" role="switch"></label>
-        <p>Best available layout area for each function and gate library.</p>
+        <p>Smallest area across all gate networks for each function and library.</p>
       </div>
       <details class="filter-section" open>
         <summary>Clocking scheme {{ icon('chevron') }}</summary>
@@ -59,6 +59,10 @@
           {{ option('exact', 'Exact') }}{{ option('ortho', 'Ortho') }}{{ option('nanoplacer', 'NanoPlaceR') }}{{ option('gold', 'Gold') }}
         </fieldset>
         <p class="field-help">Any algorithm when none selected.</p>
+        <fieldset class="filter-options" id="comparison-options"><legend class="sr-only">Compare gate networks</legend>
+          {{ option('match-exact', "Match Exact's network") }}
+        </fieldset>
+        <p class="field-help">Same function, library, clocking and gate connections as an Exact layout. Input positions may differ.</p>
       </details>
       <details class="filter-section">
         <summary>Optimization {{ icon('chevron') }}</summary>

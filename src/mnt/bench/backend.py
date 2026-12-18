@@ -59,6 +59,7 @@ class BenchmarkConfiguration:
     crossings: bool
     acp: bool
     none: bool
+    match_exact: bool = False
 
 
 @dataclass
@@ -77,6 +78,9 @@ class ParsedBenchmarkName:
     size_uncompressed: int
     size_compressed: int
     filename: str
+    network_id: int | str = ""
+    gate_count: int | str = ""
+    input_rows: int | str = ""
 
 
 class Backend:
@@ -176,8 +180,22 @@ class Backend:
                 gate_rows = gate_rows.loc[gate_rows["library"].isin(libraries)]
 
             if benchmark_config.best:
-                gate_rows = gate_rows.loc[gate_rows["clocking_scheme"] == "best"]
+                # The archive's BEST files predate some smaller layouts. Prefer them only on ties.
+                gate_rows = (
+                    gate_rows.loc[gate_rows["area"] != ""]
+                    .assign(archived_best=lambda rows: rows["clocking_scheme"] == "best")
+                    .sort_values(["area", "archived_best", "filename"], ascending=[True, False, True])
+                    .drop_duplicates(["benchmark", "library"])
+                    .drop(columns="archived_best")
+                )
             else:
+                if benchmark_config.match_exact:
+                    keys = ["benchmark", "library", "clocking_scheme", "network_id"]
+                    reference = gate_rows.loc[
+                        (gate_rows["physical_design_algorithm"] == "exact") & (gate_rows["network_id"] != ""), keys
+                    ]
+                    gate_rows = gate_rows.merge(reference.drop_duplicates(), on=keys, how="inner")
+
                 clocking_schemes = [
                     scheme
                     for scheme, selected in (
@@ -347,6 +365,9 @@ class Backend:
             "size_uncompressed": "File Size (uncompressed)",
             "size_compressed": "File Size (compressed)",
             "filename": "Filename",
+            "network_id": "Gate Network",
+            "gate_count": "Logic Gates",
+            "input_rows": "Input Rows",
         }
         table.columns = [column_mapping.get(col, col) for col in table.columns]
         return table
@@ -412,6 +433,7 @@ class Backend:
             crossings="crossings" in form_data,
             acp="acp" in form_data,
             none="none" in form_data,
+            match_exact="match-exact" in form_data,
         )
 
     def read_mntbench_all_zip(
@@ -573,6 +595,7 @@ class Backend:
             specs = filename.split(".", maxsplit=1)[0].lower().split("_")
 
             benchmark = "_".join(specs[0 : -(2 if is_best_fgl else 6)])
+            # The function selector includes both decompositions. network_id distinguishes them.
             if benchmark == "xor":
                 benchmark = "xor2"
             library, clocking_scheme, *additional_specs = specs[-2:] if is_best_fgl else specs[-6:]
@@ -609,6 +632,9 @@ class Backend:
             size_uncompressed=size_uncompressed,
             size_compressed=size_compressed,
             filename=filename,
+            network_id=layout_dimensions.get("network_id", ""),
+            gate_count=layout_dimensions.get("gate_count", ""),
+            input_rows=layout_dimensions.get("input_rows", ""),
         )
 
 
@@ -660,10 +686,14 @@ def create_database(backend: Backend, zip_file: ZipFile) -> pd.DataFrame:
     Return values:
     database -- database containing all available benchmarks
     """
+    # Keep the original archive intact for verification and reproducibility.
+    excluded = {
+        name for entry in backend.layout_dimensions or [] for name, info in entry.items() if info.get("excluded")
+    }
     rows_list = []
 
     for filename in zip_file.namelist():
-        if filename.endswith((".fgl", ".v")):
+        if filename.endswith((".fgl", ".v")) and filename not in excluded:
             parsed_data = backend.parse_data(filename)
             rows_list.append(parsed_data)
 

@@ -100,6 +100,23 @@
         <code>.v</code> files and gate-level fiction <code>.fgl</code> files.
         The filenames describe the configuration of each layout.
       </p>
+      <p id="gate-networks">
+        A function can use several gate networks. For example, the QCA ONE files
+        <code>xor2_…</code> and <code>xor_…</code> implement XOR with four and five logic gates, respectively.
+        Within a function and gate library, matching network numbers mean the gate types and connections
+        agree after ignoring wire buffers and pin names. Gate counts exclude wires and I/O pins.
+      </p>
+      <p>
+        Select <strong>Match Exact's network</strong> to compare layouts with the same gate network
+        and clocking scheme as an Exact result. Check the input rows for Bestagon, too.
+        Placing inputs across several rows can reduce the width even with the same gates.
+      </p>
+      <p>
+        The complete archive preserves the original files. The explorer omits eight QCA ONE full-adder
+        layouts with unsupported XOR gates, <code>c5315_ONE_BEST.fgl</code> with missing gate inputs,
+        and <code>router_ONE_BEST.fgl</code> because it disagrees with <code>router.v</code>.
+        “Smallest layouts only” uses the smallest remaining area for each function and library.
+      </p>
       <p class="notice">
         Not every benchmark is necessarily available for every possible
         configuration of the available options. For example, for large

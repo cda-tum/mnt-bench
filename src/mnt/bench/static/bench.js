@@ -93,6 +93,7 @@
     ["twoddwave", "use", "res", "esr"].forEach((id) => { byId(id).disabled = !one; });
     byId("row").disabled = !bestagon;
     byId("algorithm-options").disabled = !custom;
+    byId("comparison-options").disabled = !custom;
     const clocks = ["twoddwave", "use", "res", "esr", "row"].filter(checked);
     const orthogonal = clocks.length === 0 || checked("twoddwave") || checked("row");
     byId("ortho").disabled = !orthogonal;
@@ -149,10 +150,11 @@
     byId("file-name").textContent = record[13];
     const details = byId("file-details");
     details.replaceChildren();
-    headers.slice(1, 13).forEach((header, index) => {
+    headers.forEach((header, index) => {
+      if (index === 0 || index === 13 || (index > 13 && !record[index])) return;
       const item = appendText(details, "div", "");
       appendText(item, "dt", header);
-      appendText(item, "dd", record[index + 1] || "Not applicable");
+      appendText(item, "dd", record[index] || "Not applicable");
     });
     byId("file-dialog").showModal();
   }
@@ -168,10 +170,15 @@
       const row = document.createElement("tr");
       const name = appendText(row, "td", "");
       appendText(name, "span", record[0], "benchmark-name");
-      appendText(name, "span", record[1] + (record[1] === "Network" ? " · .v" : " · .fgl"), "benchmark-type");
+      const [network, gates, inputRows] = record.slice(14);
+      const description = network
+        ? `Network ${network} · ${gates} ${gates === "1" ? "gate" : "gates"}`
+        : record[1] + (record[1] === "Network" ? " · .v" : " · .fgl");
+      appendText(name, "span", description, "benchmark-type");
       const library = appendText(row, "td", "");
       appendText(library, "span", record[2] || "—", record[2] ? "library-label" + (record[2] === "Bestagon" ? " sidb" : "") : "muted");
-      appendText(row, "td", record[3] === "best" ? "Best available" : record[3] || "—", "clock-label");
+      const clock = appendText(row, "td", record[3] === "best" ? "Archived best" : record[3] || "—", "clock-label");
+      if (inputRows) appendText(clock, "span", inputRows + (inputRows === "1" ? " input row" : " input rows"), "benchmark-type");
       const algorithm = appendText(row, "td", record[4] || "—");
       const variant = [
         record[7] && record[7] !== "✗" ? record[7].replace("Area-Crossing Product", "Area × crossings") : "",

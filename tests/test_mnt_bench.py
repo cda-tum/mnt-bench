@@ -116,6 +116,8 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 size_compressed=517,
                 size_uncompressed=3513,
                 filename="mux21_ONE_2DDWave_exact_UnOpt_UnOrd_area.fgl",
+                network_id=1,
+                gate_count=4,
             ),
         ),
         (
@@ -135,6 +137,8 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 size_compressed=518,
                 size_uncompressed=3513,
                 filename="mux21_ONE_2DDWave_ortho_Opt_Ord_none.fgl",
+                network_id=1,
+                gate_count=4,
             ),
         ),
         (
@@ -154,6 +158,9 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 size_compressed=1312,
                 size_uncompressed=18296,
                 filename="parity_Bestagon_ROW_gold_UnOpt_UnOrd_wires.fgl",
+                network_id=2,
+                gate_count=15,
+                input_rows=16,
             ),
         ),
         (
@@ -173,6 +180,8 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 size_compressed=843,
                 size_uncompressed=10421,
                 filename="t_ONE_USE_exact_UnOpt_UnOrd_area.fgl",
+                network_id=1,
+                gate_count=11,
             ),
         ),
         (
@@ -192,6 +201,8 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
                 size_compressed=551,
                 size_uncompressed=4494,
                 filename="xor_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
+                network_id=2,
+                gate_count=5,
             ),
         ),
         (
@@ -412,6 +423,32 @@ def test_create_database(initialized_backend: Backend) -> None:
     input_data = replace(BASE_CONFIGURATION, gate=True, one=True)
     selected_files = initialized_backend.get_selected_file_paths(initialized_backend.get_updated_table(input_data))
     assert set(selected_files) == set(BENCHMARK_FILENAMES) - {"mux21.v"}
+
+
+def test_compare_archived_networks() -> None:
+    backend = Backend()
+    backend.layout_dimensions = backend.read_layout_dimensions_from_json(TARGET_LOCATION)
+    with ZipFile(BytesIO(), "w") as archive:
+        for entry in backend.layout_dimensions:
+            archive.writestr(next(iter(entry)), b"")
+        backend.database = backend_module.create_database(backend, archive)
+
+    xor = {"selectBench_2": "true", "one": "true", "gate": "true"}
+    gold = {**xor, "gold": "true", "area": "true"}
+    table = backend.get_updated_table(backend.prepare_form_input(gold))
+    assert set(zip(table["network_id"], table["area"], strict=True)) == {(1, 18), (2, 15)}
+
+    comparison = backend.get_updated_table(backend.prepare_form_input({**gold, "match-exact": "true"}))
+    assert len(comparison) == 2
+    assert set(comparison["area"]) == {18}
+    assert set(backend.prettify_table(comparison)["Gate Network"]) == {1}
+
+    smallest = backend.get_updated_table(backend.prepare_form_input({**xor, "best-layout": "true"}))
+    assert smallest["area"].tolist() == [15]
+    filenames = set(backend.database["filename"])
+    assert "router_ONE_BEST.fgl" not in filenames
+    assert "c5315_ONE_BEST.fgl" not in filenames
+    assert not any(name.startswith("FA_ONE_2DDWave_gold_") for name in filenames)
 
 
 def test_overlapping_downloads_use_private_temporary_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
