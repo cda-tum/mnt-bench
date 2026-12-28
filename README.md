@@ -32,7 +32,7 @@ So far, the functions from the following benchmark sets are implemented and prov
 
 In the viewer, choose **Metrics** to sort layouts by logic gates, wires, critical path or throughput. The critical path counts objects along the longest path to an output, including wires and terminals. Throughput is the number of results per clock cycle. The table downloads include both the rate and the number of cycles per result.
 
-Select a benchmark name to preview its layout. Layouts up to 10,000 tiles show individual connections. Larger layouts use a grouped overview. The viewer flags files with design-rule errors and omits their timing. An unreadable layout can still be downloaded.
+Select a benchmark name to preview its layout. Layouts up to 10,000 tiles show individual connections. Larger layouts use a grouped overview. All 955 layouts have timing measurements and previews.
 
 ## Gate Libraries
 
@@ -135,8 +135,10 @@ mnt.bench
 
 This first searches for the most recent version of the benchmark files on GitHub and offers to download them.
 The archive is stored in `~/.mntbench` by default. Afterwards, the webserver is started locally.
-The package includes an empty `MNTBench_all.zip` placeholder; the actual benchmarks are downloaded from the newest
-compatible release containing the archive, which may be older than the package release.
+The package includes an empty `MNTBench_all.zip` placeholder. The viewer downloads `MNTBench_repaired.zip` from the
+newest compatible release and caches it as `MNTBench_all.zip`. This archive corrects the QCA ONE layouts for
+`router` and `c5315` and three Bestagon layouts for `c2670`. It retains the original FGL format and tile dimensions.
+If you have the original archive, the first launch downloads the corrected copy (about 1.8 GB).
 Downloaded and cached archives must match the SHA-256 checksum embedded in the package. A failed download is discarded
 without replacing the existing archive. When publishing new benchmark data, update `BENCHMARK_ARCHIVE_SHA256` in
 `backend.py` from a separately verified release asset; do not trust a checksum fetched alongside the download.

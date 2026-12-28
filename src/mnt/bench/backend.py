@@ -27,8 +27,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Mapping
 
 
-# Trusted v0.3.0 release asset, shared by subsequent package releases. Never obtain this hash from the download response.
-BENCHMARK_ARCHIVE_SHA256 = "54c3d96c16be67d724037a41a463881d2f3bb64a70c95c8b7773220a4a062a98"
+# Keep the original release asset available to clients pinned to its checksum.
+BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
+BENCHMARK_ARCHIVE_SHA256 = "5d316303d09f41421d1f8213cf5582008c4e335e8e27b49821ca25ea6a8be658"
 
 
 def _archive_sha256(path: Path) -> str:
@@ -76,8 +77,6 @@ def _measurements(filename: str) -> tuple[int | str, int | str, int | str, int |
     note = ""
     if row["errors"]:
         note = f"{row['errors']} design-rule errors. Timing unavailable."
-        if filename == "router_ONE_BEST.fgl":
-            note += " Two disconnected inputs cause a mismatch with router.v."
     cycles = row["cycles"]
     return row["gates"], row["wires"], row["path"] or "", cycles or "", 1 / cycles if cycles else "", note
 
@@ -517,7 +516,11 @@ class Backend:
                 if installed_version < release_version:
                     continue
                 asset = next(
-                    (candidate for candidate in release.get("assets", []) if candidate["name"] == "MNTBench_all.zip"),
+                    (
+                        candidate
+                        for candidate in release.get("assets", [])
+                        if candidate["name"] == BENCHMARK_ARCHIVE_ASSET
+                    ),
                     None,
                 )
                 if asset is not None:
@@ -532,7 +535,7 @@ class Backend:
             response = ""
             if not skip_question:
                 file_size = round(asset["size"] / 2**20, 2)
-                print(f"Found 'MNTBench_all.zip' ({release_tag}, {file_size} MB, {download_url})")
+                print(f"Found '{BENCHMARK_ARCHIVE_ASSET}' ({release_tag}, {file_size} MB, {download_url})")
                 response = input("Would you like to download the file? (Y/n) ")
             if not (skip_question or response.lower() == "y" or not response):
                 print("Benchmark download cancelled.")
