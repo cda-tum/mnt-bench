@@ -76,6 +76,7 @@
   let requestVersion = 0;
   let updateTimer;
   let pending = true;
+  let metricsView = false;
 
   function checked(id) {
     return byId(id).checked && byId(id).matches(":enabled");
@@ -154,7 +155,37 @@
       appendText(item, "dt", header);
       appendText(item, "dd", record[index + 1] || "Not applicable");
     });
-    byId("file-dialog").showModal();
+    const dialog = byId("file-dialog");
+    const hasLayout = Boolean(record[14]);
+    dialog.classList.toggle("with-preview", hasLayout);
+    byId("layout-panel").hidden = !hasLayout;
+    byId("layout-note").hidden = !record[19];
+    byId("layout-note").textContent = record[19] || "";
+    if (hasLayout) {
+      byId("tile-size").textContent = record[8] + " × " + record[9] + " tiles";
+      const stats = byId("layout-metrics");
+      stats.replaceChildren();
+      for (const [label, value] of [
+        ["Logic gates", count(record[14])], ["Wires", count(record[15])],
+        ["Critical path", record[16] ? count(record[16]) + " objects" : "—"],
+        ["Throughput", throughput(record[17])],
+      ]) {
+        appendText(stats, "dt", label);
+        appendText(stats, "dd", value);
+      }
+    }
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    if (hasLayout) showPreview(dialog.dataset.previewUrl + encodeURIComponent(record[13]));
+  }
+
+  function count(value) {
+    return value ? Number(value).toLocaleString() : "—";
+  }
+
+  function throughput(cycles) {
+    if (!cycles) return "—";
+    return cycles === "1" ? "1 per cycle" : "1 per " + cycles + " cycles";
   }
 
   function renderResults() {
@@ -167,12 +198,15 @@
     for (const record of records.slice(start, start + pageSize)) {
       const row = document.createElement("tr");
       const name = appendText(row, "td", "");
-      appendText(name, "span", record[0], "benchmark-name");
+      const title = appendText(name, "button", record[0], "benchmark-name");
+      title.type = "button";
+      title.addEventListener("click", () => inspectRecord(record));
+      if (record[19]) appendText(name, "span", "Check layout", "layout-alert").title = record[19];
       appendText(name, "span", record[1] + (record[1] === "Network" ? " · .v" : " · .fgl"), "benchmark-type");
       const library = appendText(row, "td", "");
       appendText(library, "span", record[2] || "—", record[2] ? "library-label" + (record[2] === "Bestagon" ? " sidb" : "") : "muted");
-      appendText(row, "td", record[3] === "best" ? "Best available" : record[3] || "—", "clock-label");
-      const algorithm = appendText(row, "td", record[4] || "—");
+      if (!metricsView) appendText(row, "td", record[3] || "—", "clock-label");
+      const algorithm = appendText(row, "td", record[4] || (record[13].endsWith("_BEST.fgl") ? "Best available" : "—"));
       const variant = [
         record[7] && record[7] !== "✗" ? record[7].replace("Area-Crossing Product", "Area × crossings") : "",
         record[5] === "✓" ? "optimized" : "",
@@ -180,7 +214,12 @@
       ].filter(Boolean).join(" · ");
       if (variant) appendText(algorithm, "span", variant, "benchmark-type");
       appendText(row, "td", record[8] && record[9] ? record[8] + " × " + record[9] : "—", "dimensions");
-      appendText(row, "td", record[12]);
+      if (metricsView) {
+        for (const value of record.slice(14, 17)) appendText(row, "td", count(value), "dimensions");
+        appendText(row, "td", throughput(record[17]));
+      } else {
+        appendText(row, "td", record[12]);
+      }
       const action = appendText(row, "td", "");
       const inspect = appendText(action, "button", "↗", "icon-button");
       inspect.type = "button";
@@ -201,6 +240,11 @@
 
   function sortResults() {
     records.sort((a, b) => {
+      if (sortColumn >= 14) {
+        if (!a[sortColumn] || !b[sortColumn]) return Number(!a[sortColumn]) - Number(!b[sortColumn]);
+        // A shorter interval between results means higher throughput.
+        return (a[sortColumn] - b[sortColumn]) * sortDirection * (sortColumn === 17 ? -1 : 1);
+      }
       const result = sortColumn === 10 ? Number(a[10] || 0) - Number(b[10] || 0)
         : sortColumn === 12 ? fileSize(a[12]) - fileSize(b[12])
         : collator.compare(a[sortColumn], b[sortColumn]);
@@ -328,6 +372,16 @@
       button.closest("th").setAttribute("aria-sort", sortDirection === 1 ? "ascending" : "descending");
       currentPage = 0;
       sortResults();
+    });
+  });
+  form.querySelectorAll("[data-view]").forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      metricsView = toggle.dataset.view === "metrics";
+      byId("metric-guide").hidden = !metricsView;
+      form.querySelectorAll("[data-view]").forEach((button) => button.setAttribute("aria-pressed", button === toggle));
+      form.querySelectorAll("[data-columns]").forEach((th) => { th.hidden = th.dataset.columns !== toggle.dataset.view; });
+      if (form.querySelector("th[hidden][aria-sort]")) byId("results-container").querySelector("[data-sort]").click();
+      else renderResults();
     });
   });
   const filterToggle = byId("toggle-filters");

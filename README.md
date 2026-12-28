@@ -28,6 +28,12 @@ So far, the functions from the following benchmark sets are implemented and prov
 3. [ISCAS85](https://www.researchgate.net/publication/273775783_A_neutral_netlist_of_10_combinational_benchmark_circuits_and_a_targeted_translator_in_FORTRAN)
 4. [EPFL](https://www.epfl.ch/labs/lsi/page-102566-en-html/benchmarks/)
 
+## Compare layouts
+
+In the viewer, choose **Metrics** to sort layouts by logic gates, wires, critical path or throughput. The critical path counts objects along the longest path to an output, including wires and terminals. Throughput is the number of results per clock cycle. The table downloads include both the rate and the number of cycles per result.
+
+Select a benchmark name to preview its layout. Layouts up to 10,000 tiles show individual connections. Larger layouts use a grouped overview. The viewer flags files with design-rule errors and omits their timing. An unreadable layout can still be downloaded.
+
 ## Gate Libraries
 
 So far, MNT Bench supports the following native gate-sets:
@@ -157,6 +163,14 @@ Afterwards, the package can be used as described [above](#usage-via-the-python-p
 Alternatively, activate a virtual environment and use `python -m pip install -e ".[coverage]"`.
 CI builds with uv and the existing setuptools backend, tests wheel installs with uv and source installs with pip,
 and checks both `uv tool install` and `uvx`. Publishing and hosted deployments are unchanged.
+
+## Refresh the layout index
+
+The viewer uses packaged measurements and previews tied to the archive checksum. It runs on Python 3.10 without installing fiction. To regenerate both files from the repository root, use a machine with enough memory to read the largest FGL files (over 2 GB of XML before parsing).
+
+```sh
+uv run --python 3.13 --with mnt.pyfiction==0.9.0 python tools/index_layouts.py /path/to/MNTBench_all.zip
+```
 
 ## Installation, browser, and dependency checks
 
