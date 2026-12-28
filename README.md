@@ -160,8 +160,9 @@ and checks both `uv tool install` and `uvx`. Publishing and hosted deployments a
 
 ## Installation, browser, and dependency checks
 
-CI smoke-tests built wheels on macOS ARM and Windows x64 with Python 3.13; the existing Linux jobs cover the
-minimum and maximum supported Python versions. One Chromium workflow checks the real interface, and a separate
+CI tests the installed wheel on Windows x64 and macOS ARM with Python 3.13. The [macOS check](.github/workflows/ci-macos.yml)
+is advisory while [hosted runners are unreliable](https://github.com/actions/runner-images/issues/15291). Linux jobs
+cover the minimum and maximum supported Python versions. Chromium checks the real interface, and a separate
 job audits freshly resolved runtime dependencies (including transitive dependencies) with `pip-audit` on PRs,
 main, and weekly. Browser failure traces are retained for seven days; these tests use temporary data only.
 
