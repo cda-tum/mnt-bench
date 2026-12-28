@@ -292,7 +292,7 @@ def test_cached_archive_with_same_size_tampering_is_not_used(
 
 @pytest.mark.parametrize("local_content", [None, "old"], ids=["empty-placeholder", "stale-archive"])
 def test_refreshes_archive_from_older_release_asset(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_content: str | None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_content: str | None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     download_urls: list[str] = []
     with ZipFile(tmp_path / "MNTBench_all.zip", mode="w") as archive:
@@ -354,6 +354,13 @@ def test_refreshes_archive_from_older_release_asset(
             archive.writestr("mux21.v", "fixture:mux21.v")
 
     monkeypatch.setattr(bench_backend, "handle_downloading_benchmarks", download)
+    if local_content is not None:
+        monkeypatch.setattr("builtins.input", lambda _prompt: "n")
+        assert not bench_backend.read_mntbench_all_zip(str(tmp_path))
+        assert "MNTBench_repaired.zip" in capsys.readouterr().out
+        with ZipFile(tmp_path / "MNTBench_all.zip") as previous:
+            assert previous.read("mux21.v") == local_content.encode()
+
     assert bench_backend.read_mntbench_all_zip(str(tmp_path), skip_question=True)
     assert download_urls == ["https://example.com/latest-benchmarks"]
 
