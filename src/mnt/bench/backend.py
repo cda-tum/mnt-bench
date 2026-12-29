@@ -6,13 +6,14 @@ import io
 import json
 import os
 import re
+from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import cache
 from importlib import metadata
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import mkstemp
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 import humanize
@@ -294,27 +295,25 @@ class Backend:
             return pd.DataFrame(columns=colnames)
         return pd.concat(selected_rows, ignore_index=True).drop_duplicates()
 
-    def generate_zip_ephemeral_chunks(
-        self,
-        filenames: list[str],
-    ) -> Iterable[bytes]:
-        """Generates the zip file for the selected benchmarks and returns a generator of the chunks.
+    def generate_zip_ephemeral_chunks(self, filenames: list[str]) -> Iterable[bytes]:
+        """Open the indexed archive before streaming, so a failed check can still return HTTP 503."""
+        stream, _ = self.open_archive()
+        return self._zip_chunks(stream, filenames)
 
-        Keyword arguments:
-        paths -- list of file paths for all selected benchmarks
-
-        Return values:
-                Generator of bytes to send to the browser
-        """
+    @staticmethod
+    def _zip_chunks(stream: BinaryIO, filenames: list[str]) -> Iterable[bytes]:
         fileobj = NoSeekBytesIO(io.BytesIO())
 
         try:
-            with ZipFile(fileobj, mode="w", compression=ZIP_DEFLATED, compresslevel=3) as zf:
+            with (
+                stream,
+                ZipFile(stream) as archive,
+                ZipFile(fileobj, mode="w", compression=ZIP_DEFLATED, compresslevel=3) as zf,
+            ):
                 for individual_file in filenames:
                     individual_file_as_path = Path(individual_file)
-                    assert self.mntbench_all_zip is not None
                     with (
-                        self.mntbench_all_zip.open(individual_file) as source,
+                        archive.open(individual_file) as source,
                         zf.open(individual_file_as_path.name, mode="w", force_zip64=True) as destination,
                     ):
                         copyfileobj(source, destination, length=1024 * 1024)
@@ -474,16 +473,27 @@ class Backend:
             none="none" in form_data,
         )
 
-    def archive_matches_index(self, info: os.stat_result) -> bool:
-        """Check the open file against the snapshot verified at startup."""
-        return _same_archive(self._verified_stat, info)
+    def open_archive(self) -> tuple[BinaryIO, os.stat_result]:
+        """Give each download its own file offset, even when Gunicorn preloads before forking."""
+        archive = self.mntbench_all_zip
+        if archive is None or archive.filename is None or archive.fp is None:
+            msg = "The benchmark archive is unavailable."
+            raise BadZipFile(msg)
+        with ExitStack() as stack:
+            stream = stack.enter_context(Path(archive.filename).open("rb"))
+            info = os.fstat(stream.fileno())
+            if not _same_archive(self._verified_stat, info):
+                msg = "The benchmark archive changed. Restart MNT Bench to verify it."
+                raise BadZipFile(msg)
+            stack.pop_all()  # The caller owns the verified stream.
+            return stream, info
 
     def read_mntbench_all_zip(
         self,
         target_location: str,
         skip_question: bool = False,
     ) -> bool:
-        archive_path = Path(target_location) / BENCHMARK_ARCHIVE_ASSET
+        archive_path = Path(target_location).absolute() / BENCHMARK_ARCHIVE_ASSET
         expected_sizes = (
             {
                 filename: int(dimensions["size_uncompressed"])

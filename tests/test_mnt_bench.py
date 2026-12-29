@@ -256,9 +256,14 @@ def test_read_mntbench_all_zip(benchmark_directory: Path, monkeypatch: pytest.Mo
     bench_backend = Backend()
     assert bench_backend.read_mntbench_all_zip(str(benchmark_directory), skip_question=True)
     previous_archive = bench_backend.mntbench_all_zip
-    assert bench_backend.read_mntbench_all_zip(str(benchmark_directory), skip_question=True)
+    with monkeypatch.context() as local:
+        local.chdir(benchmark_directory)
+        assert bench_backend.read_mntbench_all_zip(".", skip_question=True)
     assert previous_archive is not None
     assert previous_archive.fp is None
+    # Reopening a verified stream must work after the caller changes directory.
+    with ZipFile(BytesIO(b"".join(bench_backend.generate_zip_ephemeral_chunks(["mux21.v"])))) as archive:
+        assert archive.read("mux21.v") == b"fixture:mux21.v"
 
 
 @pytest.mark.parametrize("staged_name", ["MNTBench_repaired.zip", "MNTBench_all.zip"])
@@ -313,6 +318,8 @@ def test_archive_download_uses_the_indexed_file(benchmark_directory: Path, monke
         replacement.write_bytes(b"legacy download")
         replacement.replace(legacy)
         assert client.get(endpoint).status_code == 503
+        selection = {"button": "submit", "selectBench_1": "true", "network": "true"}
+        assert client.post("/mntbench/download", data=selection).status_code == 503
 
 
 def test_changed_cache_stops_both_downloads(flask_client: FlaskClient, benchmark_directory: Path) -> None:
@@ -326,6 +333,10 @@ def test_changed_cache_stops_both_downloads(flask_client: FlaskClient, benchmark
     assert flask_client.post("/mntbench/download", data=selection).status_code == 503
     asset.unlink()
     assert flask_client.get("/mntbench/get_pre_gen").status_code == 503
+    archive = main_module.SERVER.backend.mntbench_all_zip
+    assert archive is not None
+    archive.close()
+    assert flask_client.post("/mntbench/download", data=selection).status_code == 503
 
 
 def test_archive_replaced_during_startup(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -616,9 +627,15 @@ def test_filter_empty_database_and_selection(initialized_backend: Backend) -> No
 
 
 def test_streaming_zip(initialized_backend: Backend, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Preloaded Gunicorn workers share the offset of the original file descriptor.
     assert initialized_backend.mntbench_all_zip is not None
     monkeypatch.setattr(
         initialized_backend.mntbench_all_zip,
+        "open",
+        lambda *_args, **_kwargs: pytest.fail("Downloads must not read from the inherited archive stream."),
+    )
+    monkeypatch.setattr(
+        ZipFile,
         "read",
         lambda *_args, **_kwargs: pytest.fail("Archive members must be streamed instead of read into memory."),
     )
@@ -631,7 +648,8 @@ def test_streaming_zip(initialized_backend: Backend, monkeypatch: pytest.MonkeyP
     with ZipFile(BytesIO(archive_bytes)) as archive:
         assert archive.namelist() == selected_files
         for filename in selected_files:
-            assert archive.read(filename) == f"fixture:{filename}".encode()
+            with archive.open(filename) as member:
+                assert member.read() == f"fixture:{filename}".encode()
 
     with pytest.raises(KeyError):
         list(initialized_backend.generate_zip_ephemeral_chunks(["not_existing_file.fgl"]))

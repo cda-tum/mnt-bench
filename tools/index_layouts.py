@@ -13,7 +13,7 @@ from mnt.pyfiction.layouts import cartesian_gate_layout, hexagonal_gate_layout
 from mnt.pyfiction.layouts.io import fgl_parsing_error, read_fgl_layout
 from mnt.pyfiction.verification import critical_path_length_and_throughput, gate_level_drvs
 
-from mnt.bench.backend import BENCHMARK_ARCHIVE_SHA256, _archive_sha256
+from mnt.bench.backend import BENCHMARK_ARCHIVE_SHA256, _verified_archive
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src/mnt/bench"
 
@@ -106,6 +106,6 @@ def write_index(records):
 
 if __name__ == "__main__":
     archive_path = Path(sys.argv[1])
-    if _archive_sha256(archive_path) != BENCHMARK_ARCHIVE_SHA256:
+    if _verified_archive(archive_path) is None:
         sys.exit("Unexpected archive checksum")
     write_index(index(archive_path))
