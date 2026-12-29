@@ -32,12 +32,23 @@ BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
 BENCHMARK_ARCHIVE_SHA256 = "5d316303d09f41421d1f8213cf5582008c4e335e8e27b49821ca25ea6a8be658"
 
 
-def _archive_sha256(path: Path) -> str:
+def _same_archive(verified: os.stat_result | None, current: os.stat_result) -> bool:
+    # A copy over an existing cache entry keeps the inode. Check for in-place writes too.
+    return (
+        verified is not None
+        and os.path.samestat(verified, current)
+        and verified.st_size == current.st_size
+        and verified.st_mtime_ns == current.st_mtime_ns
+    )
+
+
+def _verified_archive(path: Path) -> os.stat_result | None:
     digest = hashlib.sha256()
     with path.open("rb") as archive:
+        info = os.fstat(archive.fileno())
         for chunk in iter(lambda: archive.read(1024 * 1024), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+    return info if digest.hexdigest() == BENCHMARK_ARCHIVE_SHA256 else None
 
 
 @cache
@@ -185,6 +196,7 @@ class Backend:
 
         self.database: pd.DataFrame | None = None
         self.mntbench_all_zip: ZipFile | None = None
+        self._verified_stat: os.stat_result | None = None
         self.layout_dimensions: list[dict[str, dict[str, int]]] | None = None
 
     def filter_database(self, benchmark_config: BenchmarkConfiguration) -> pd.DataFrame:
@@ -462,6 +474,10 @@ class Backend:
             none="none" in form_data,
         )
 
+    def archive_matches_index(self, info: os.stat_result) -> bool:
+        """Check the open file against the snapshot verified at startup."""
+        return _same_archive(self._verified_stat, info)
+
     def read_mntbench_all_zip(
         self,
         target_location: str,
@@ -486,7 +502,7 @@ class Backend:
             not archive_path.exists()
             and legacy.is_file()
             and not legacy.is_symlink()
-            and _archive_sha256(legacy) == BENCHMARK_ARCHIVE_SHA256
+            and _verified_archive(legacy) is not None
         ):
             try:
                 archive_path.hardlink_to(legacy)
@@ -496,10 +512,12 @@ class Backend:
                 msg = f"Could not link the verified local archive. Save it as {archive_path} for offline use."
                 raise RuntimeError(msg) from error
 
+        verified = None
         local_benchmarks_available = False
         if archive_path.is_file():
             try:
-                if _archive_sha256(archive_path) != BENCHMARK_ARCHIVE_SHA256:
+                verified = _verified_archive(archive_path)
+                if verified is None:
                     msg = "Local benchmark archive has an unexpected SHA-256 checksum."
                     raise BadZipFile(msg)
                 with ZipFile(archive_path) as archive:
@@ -558,11 +576,18 @@ class Backend:
             if not (skip_question or response.lower() == "y" or not response):
                 print("Benchmark download cancelled.")
                 return False
-            self.handle_downloading_benchmarks(target_location, download_url, expected_sizes)
+            verified = self.handle_downloading_benchmarks(target_location, download_url, expected_sizes)
 
+        archive = ZipFile(archive_path, mode="r")
+        assert archive.fp is not None
+        if not _same_archive(verified, os.fstat(archive.fp.fileno())):
+            archive.close()
+            msg = "Benchmark archive changed during verification. Restart MNT Bench to reload it."
+            raise BadZipFile(msg)
         if self.mntbench_all_zip is not None:
             self.mntbench_all_zip.close()
-        self.mntbench_all_zip = ZipFile(archive_path, mode="r")
+        self.mntbench_all_zip = archive
+        self._verified_stat = verified
         return True
 
     @staticmethod
@@ -570,7 +595,7 @@ class Backend:
         target_location: str,
         download_url: str,
         expected_sizes: Mapping[str, int] | None = None,
-    ) -> None:
+    ) -> os.stat_result:
         print("Start downloading benchmarks...")
         destination = Path(target_location) / BENCHMARK_ARCHIVE_ASSET
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -610,10 +635,12 @@ class Backend:
                 ):
                     msg = "Downloaded benchmark archive does not match this MNT Bench release."
                     raise BadZipFile(msg)
+            verified = temporary_destination.stat()
             temporary_destination.replace(destination)
         finally:
             temporary_destination.unlink(missing_ok=True)
         print(f"Download completed to {destination}. Server is starting now.")
+        return verified
 
     @staticmethod
     def read_layout_dimensions_from_json(target_location: str) -> list[dict[str, dict[str, int]]]:

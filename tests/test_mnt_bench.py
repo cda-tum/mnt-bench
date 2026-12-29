@@ -21,6 +21,7 @@ from mnt.bench import backend as backend_module
 from mnt.bench.main import app, main
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import Iterator
 
     from flask.testing import FlaskClient
@@ -314,6 +315,50 @@ def test_archive_download_uses_the_indexed_file(benchmark_directory: Path, monke
         assert client.get(endpoint).status_code == 503
 
 
+def test_changed_cache_stops_both_downloads(flask_client: FlaskClient, benchmark_directory: Path) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    # In-place copies also modify hard links and preserve the original file ID.
+    alias = asset.with_name("MNTBench_all.zip")
+    alias.hardlink_to(asset)
+    alias.write_bytes(b"other archive")
+    assert flask_client.get("/mntbench/get_pre_gen").status_code == 503
+    selection = {"button": "submit", "selectBench_1": "true", "network": "true"}
+    assert flask_client.post("/mntbench/download", data=selection).status_code == 503
+    asset.unlink()
+    assert flask_client.get("/mntbench/get_pre_gen").status_code == 503
+
+
+def test_archive_replaced_during_startup(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    verify = backend_module._verified_archive
+
+    def replace_after_verification(path: Path) -> os.stat_result | None:
+        verified = verify(path)
+        replacement = path.with_suffix(".part")
+        with ZipFile(replacement, "w") as archive:
+            archive.writestr("mux21.v", "changed")
+        replacement.replace(path)
+        return verified
+
+    monkeypatch.setattr(backend_module, "_verified_archive", replace_after_verification)
+    with pytest.raises(BadZipFile, match="changed during verification"):
+        Backend().read_mntbench_all_zip(str(benchmark_directory))
+
+
+def test_offline_archive_on_filesystem_without_hardlinks(
+    benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    legacy = asset.rename(benchmark_directory / "MNTBench_all.zip")
+
+    def unsupported(*_args: object) -> None:
+        raise OSError
+
+    monkeypatch.setattr(Path, "hardlink_to", unsupported)
+    with pytest.raises(RuntimeError, match=r"MNTBench_repaired\.zip"):
+        Backend().read_mntbench_all_zip(str(benchmark_directory))
+    assert legacy.is_file()
+
+
 def test_invalid_local_archive_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -323,7 +368,8 @@ def test_invalid_local_archive_is_reported(
         raise metadata.PackageNotFoundError
 
     monkeypatch.setattr("mnt.bench.backend.metadata.version", missing_package)
-    assert not Backend().read_mntbench_all_zip(str(tmp_path), skip_question=True)
+    with pytest.raises(RuntimeError, match=r"MNTBench_repaired\.zip"):
+        Server(target_location=str(tmp_path), skip_question=True)
     assert "Local benchmark archive is invalid." in capsys.readouterr().out
 
 
@@ -402,11 +448,13 @@ def test_refreshes_archive_from_older_release_asset(
     expected_size = len(b"fixture:mux21.v")
     bench_backend.layout_dimensions = [{"mux21.v": {"size_uncompressed": expected_size}}]
 
-    def download(target_location: str, download_url: str, expected_sizes: dict[str, int] | None) -> None:
+    def download(target_location: str, download_url: str, expected_sizes: dict[str, int] | None) -> os.stat_result:
         download_urls.append(download_url)
         assert expected_sizes == {"mux21.v": expected_size}
-        with ZipFile(Path(target_location) / backend_module.BENCHMARK_ARCHIVE_ASSET, mode="w") as archive:
+        path = Path(target_location) / backend_module.BENCHMARK_ARCHIVE_ASSET
+        with ZipFile(path, mode="w") as archive:
             archive.writestr("mux21.v", "fixture:mux21.v")
+        return path.stat()
 
     monkeypatch.setattr(bench_backend, "handle_downloading_benchmarks", download)
     if local_content is not None:

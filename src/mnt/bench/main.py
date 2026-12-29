@@ -4,6 +4,7 @@ import argparse
 import io
 import logging
 import os
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
@@ -93,14 +94,15 @@ def download_pre_gen_zip() -> Response:
         abort(503, "The benchmark archive is unavailable.")
     # Open an independent stream for each request. A symlink or cache update may
     # have changed the path since startup, so compare the open files before serving.
-    try:
-        stream = Path(archive.filename).open("rb")  # noqa: SIM115 - Flask owns the stream on success.
-    except OSError:
-        abort(503, "The benchmark archive is unavailable. Restart MNT Bench to reload it.")
-    try:
-        if not os.path.sameopenfile(stream.fileno(), archive.fp.fileno()):
+    with ExitStack() as stack:
+        try:
+            stream = stack.enter_context(Path(archive.filename).open("rb"))
+            info = os.fstat(stream.fileno())
+        except OSError as error:
+            msg = "The benchmark archive is unavailable. Restart MNT Bench to reload it."
+            raise ServiceUnavailable(msg) from error
+        if not SERVER.backend.archive_matches_index(info):
             abort(503, "The benchmark archive changed. Restart MNT Bench to verify it.")
-        info = os.fstat(stream.fileno())
         response = send_file(
             stream,
             as_attachment=True,
@@ -113,10 +115,8 @@ def download_pre_gen_zip() -> Response:
         # Flask can only infer the length and range support from a pathname.
         response.content_length = info.st_size
         response.make_conditional(request, accept_ranges=True, complete_length=info.st_size)
+        stack.pop_all()  # The response now owns the stream.
         return response
-    except Exception:
-        stream.close()
-        raise
 
 
 @app.route(f"{PREFIX}/download", methods=["POST", "GET"])
@@ -139,6 +139,13 @@ def download_data() -> str | Response:
                 app.logger.info("###### End ######")
 
             if file_paths:
+                archive = SERVER.backend.mntbench_all_zip
+                if (
+                    archive is None
+                    or archive.fp is None
+                    or not SERVER.backend.archive_matches_index(os.fstat(archive.fp.fileno()))
+                ):
+                    abort(503, "The benchmark archive changed. Restart MNT Bench to verify it.")
                 return app.response_class(
                     SERVER.backend.generate_zip_ephemeral_chunks(file_paths),
                     mimetype="application/zip",
