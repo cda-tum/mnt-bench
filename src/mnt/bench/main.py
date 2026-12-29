@@ -80,7 +80,10 @@ def index() -> str:
 
 @app.route(f"{PREFIX}/get_pre_gen", methods=["POST", "GET"])
 def download_pre_gen_zip() -> Response:
-    filename = "MNTBench_all.zip"
+    archive = SERVER.backend.mntbench_all_zip
+    assert archive is not None
+    assert archive.filename is not None
+    filename = Path(archive.filename).name
 
     if SERVER.activate_logging:
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H-%M-%S")

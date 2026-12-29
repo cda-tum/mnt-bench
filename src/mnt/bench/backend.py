@@ -479,24 +479,25 @@ class Backend:
         )
 
         print("Searching for local benchmarks...")
-        local_benchmarks_available = False
-        if huge_zip_path.is_file():
+        # Accept the verified release asset in place, alongside an older installation's cache.
+        for candidate_path in (huge_zip_path, huge_zip_path.with_name(BENCHMARK_ARCHIVE_ASSET)):
+            if not candidate_path.is_file():
+                continue
             try:
-                if _archive_sha256(huge_zip_path) != BENCHMARK_ARCHIVE_SHA256:
+                if _archive_sha256(candidate_path) != BENCHMARK_ARCHIVE_SHA256:
                     msg = "Local benchmark archive has an unexpected SHA-256 checksum."
                     raise BadZipFile(msg)
-                with ZipFile(huge_zip_path) as archive:
+                with ZipFile(candidate_path) as archive:
                     archive_entries = archive.infolist()
                     archive_sizes = {info.filename: info.file_size for info in archive_entries}
-                    local_benchmarks_available = bool(archive_sizes) and (
+                    if archive_sizes and (
                         expected_sizes is None
                         or (len(archive_entries) == len(expected_sizes) and archive_sizes == expected_sizes)
-                    )
+                    ):
+                        huge_zip_path = candidate_path
+                        break
             except BadZipFile as error:
                 print(f"Local benchmark archive is invalid. {error}")
-
-        if local_benchmarks_available:
-            print("... found.")
         else:
             print("No benchmarks found. Querying GitHub...")
             try:
@@ -527,7 +528,10 @@ class Backend:
                     matching_releases.append((release_version, release["tag_name"], asset))
 
             if not matching_releases:
-                print("No suitable benchmarks found.")
+                print(
+                    f"No compatible release contains {BENCHMARK_ARCHIVE_ASSET}. "
+                    f"Place the verified asset in {target_location} to use it offline."
+                )
                 return False
 
             _, release_tag, asset = max(matching_releases, key=lambda candidate: candidate[0])

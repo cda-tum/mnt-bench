@@ -139,6 +139,8 @@ The package includes an empty `MNTBench_all.zip` placeholder. The viewer downloa
 newest compatible release and caches it as `MNTBench_all.zip`. This archive corrects the QCA ONE layouts for
 `router` and `c5315` and three Bestagon layouts for `c2670`. It retains the original FGL format and tile dimensions.
 If you have the original archive, the first launch downloads the corrected copy (about 1.8 GB).
+For offline use, place `MNTBench_repaired.zip` in a directory and run `mnt-bench --target-location /path/to/directory`.
+The viewer verifies the file in place and leaves an older `MNTBench_all.zip` in that directory untouched.
 Downloaded and cached archives must match the SHA-256 checksum embedded in the package. A failed download is discarded
 without replacing the existing archive. When publishing new benchmark data, update `BENCHMARK_ARCHIVE_SHA256` in
 `backend.py` from a separately verified release asset; do not trust a checksum fetched alongside the download.

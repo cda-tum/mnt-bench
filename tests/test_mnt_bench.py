@@ -260,6 +260,23 @@ def test_read_mntbench_all_zip(benchmark_directory: Path, monkeypatch: pytest.Mo
     assert previous_archive.fp is None
 
 
+def test_staged_release_asset_preserves_legacy_cache(
+    benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = benchmark_directory / "MNTBench_all.zip"
+    staged = cache.rename(benchmark_directory / "MNTBench_repaired.zip")
+    cache.write_bytes(b"older cache")
+    monkeypatch.setattr(
+        Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
+    )
+    monkeypatch.setattr(backend_module, "handle_github_api_request", lambda _url: pytest.fail("Offline startup"))
+    Server(skip_question=True, target_location=str(benchmark_directory))
+    with app.test_client() as client, client.get("/mntbench/get_pre_gen") as response:
+        assert response.data == staged.read_bytes()
+        assert "MNTBench_all.zip" in response.headers["Content-Disposition"]
+    assert cache.read_bytes() == b"older cache"
+
+
 def test_invalid_local_archive_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
