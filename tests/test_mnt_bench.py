@@ -293,6 +293,27 @@ def test_relative_archive_directory_isolated_from_legacy_updates(
             assert filtered.read("mux21.v") == b"fixture:mux21.v"
 
 
+def test_archive_download_uses_the_indexed_file(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    legacy = asset.rename(benchmark_directory / "MNTBench_all.zip")
+    asset.symlink_to(legacy.name)
+    monkeypatch.setattr(
+        Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
+    )
+    Server(skip_question=True, target_location=str(benchmark_directory))
+    endpoint = "/mntbench/get_pre_gen"
+    with app.test_client() as client:
+        with client.get(endpoint, headers={"Range": "bytes=4-20"}) as response:
+            assert response.status_code == 206
+            assert response.data == legacy.read_bytes()[4:21]
+            etag = response.headers["ETag"]
+        assert client.get(endpoint, headers={"If-None-Match": etag}).status_code == 304
+        replacement = benchmark_directory / "legacy.part"
+        replacement.write_bytes(b"legacy download")
+        replacement.replace(legacy)
+        assert client.get(endpoint).status_code == 503
+
+
 def test_invalid_local_archive_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

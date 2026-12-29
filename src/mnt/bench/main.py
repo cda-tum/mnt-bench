@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import io
 import logging
+import os
 from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
@@ -10,10 +11,10 @@ from typing import TYPE_CHECKING
 from zipfile import BadZipFile
 
 import humanize
-from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
+from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_file
 from werkzeug.exceptions import ServiceUnavailable
 
-from mnt.bench.backend import BENCHMARK_ARCHIVE_ASSET, Backend, layout_preview_data
+from mnt.bench.backend import BENCHMARK_ARCHIVE_ASSET, BENCHMARK_ARCHIVE_SHA256, Backend, layout_preview_data
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -87,13 +88,35 @@ def download_pre_gen_zip() -> Response:
         app.logger.info("Download of pre-generated zip")
         app.logger.info("###### End ######")
 
-    return send_from_directory(
-        SERVER.target_location,
-        BENCHMARK_ARCHIVE_ASSET,
-        as_attachment=True,
-        mimetype="application/zip",
-        download_name="MNTBench_all.zip",
-    )
+    archive = SERVER.backend.mntbench_all_zip
+    if archive is None or archive.filename is None or archive.fp is None:
+        abort(503, "The benchmark archive is unavailable.")
+    # Open an independent stream for each request. A symlink or cache update may
+    # have changed the path since startup, so compare the open files before serving.
+    try:
+        stream = Path(archive.filename).open("rb")  # noqa: SIM115 - Flask owns the stream on success.
+    except OSError:
+        abort(503, "The benchmark archive is unavailable. Restart MNT Bench to reload it.")
+    try:
+        if not os.path.sameopenfile(stream.fileno(), archive.fp.fileno()):
+            abort(503, "The benchmark archive changed. Restart MNT Bench to verify it.")
+        info = os.fstat(stream.fileno())
+        response = send_file(
+            stream,
+            as_attachment=True,
+            mimetype="application/zip",
+            download_name="MNTBench_all.zip",
+            conditional=False,
+            last_modified=info.st_mtime,
+            etag=BENCHMARK_ARCHIVE_SHA256,
+        )
+        # Flask can only infer the length and range support from a pathname.
+        response.content_length = info.st_size
+        response.make_conditional(request, accept_ranges=True, complete_length=info.st_size)
+        return response
+    except Exception:
+        stream.close()
+        raise
 
 
 @app.route(f"{PREFIX}/download", methods=["POST", "GET"])
