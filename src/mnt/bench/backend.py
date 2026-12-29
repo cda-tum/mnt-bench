@@ -221,7 +221,7 @@ class Backend:
                 gate_rows = gate_rows.loc[gate_rows["library"].isin(libraries)]
 
             if benchmark_config.best:
-                gate_rows = gate_rows.loc[gate_rows["clocking_scheme"] == "best"]
+                gate_rows = gate_rows.loc[gate_rows["filename"].str.lower().str.endswith("_best.fgl")]
             else:
                 clocking_schemes = [
                     scheme
@@ -354,11 +354,6 @@ class Backend:
         table.replace({"library": library_mapping}, inplace=True)
 
         clocking_scheme_mapping = {"2ddwave": "2DDWave", "use": "USE", "res": "RES", "esr": "ESR", "row": "ROW"}
-        # BEST filenames omit the clocking scheme, so read it from the archived layout.
-        best = table["clocking_scheme"] == "best"
-        table.loc[best, "clocking_scheme"] = table.loc[best, "filename"].map(
-            lambda name: (layout_metrics().get(name) or {}).get("clocking", "").lower()
-        )
         table.replace({"clocking_scheme": clocking_scheme_mapping}, inplace=True)
 
         physical_design_algorithm_mapping = {"nanoplacer": "NanoPlaceR"}
@@ -620,13 +615,16 @@ class Backend:
         layout_dimensions = layout_dimensions.get(filename, {})
 
         if filename.endswith(".fgl"):
-            is_best_fgl = "best.fgl" in filename.lower()
+            is_best_fgl = filename.lower().endswith("_best.fgl")
             specs = filename.split(".", maxsplit=1)[0].lower().split("_")
 
             benchmark = "_".join(specs[0 : -(2 if is_best_fgl else 6)])
             if benchmark == "xor":
                 benchmark = "xor2"
             library, clocking_scheme, *additional_specs = specs[-2:] if is_best_fgl else specs[-6:]
+            if is_best_fgl:
+                # BEST identifies the selection, while the actual clock drives filters and exports.
+                clocking_scheme = (layout_metrics().get(filename) or {}).get("clocking", "").lower()
             physical_design_algorithm, optimized, ordered, cost = additional_specs + [""] * (4 - len(additional_specs))
 
             level = "gate"

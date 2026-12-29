@@ -813,7 +813,12 @@ def test_packaged_layout_measurements() -> None:
     with ZipFile(BytesIO(), "w") as archive:
         for name in filenames:
             archive.writestr(name, b"")
-        table = backend.prettify_table(backend_module.create_database(backend, archive)).set_index("Filename")
+        backend.database = backend_module.create_database(backend, archive)
+        table = backend.prettify_table(backend.database.copy()).set_index("Filename")
+
+    config = replace(BASE_CONFIGURATION, gate=True, twoddwave=True)
+    assert backend.get_selected_file_paths(backend.get_updated_table(config)) == ["mux21_ONE_BEST.fgl"]
+    assert backend.get_updated_table(replace(config, twoddwave=False, row=True)).empty
 
     mux = table.loc["mux21_ONE_BEST.fgl"]
     assert mux["Clocking Scheme"] == "2DDWave"
