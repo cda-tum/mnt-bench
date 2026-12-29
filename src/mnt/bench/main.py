@@ -13,7 +13,7 @@ import humanize
 from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
 from werkzeug.exceptions import ServiceUnavailable
 
-from mnt.bench.backend import Backend, layout_preview_data
+from mnt.bench.backend import BENCHMARK_ARCHIVE_ASSET, Backend, layout_preview_data
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -37,7 +37,7 @@ class Server:
 
         res_zip = self.backend.read_mntbench_all_zip(self.target_location, skip_question)
         if not res_zip:
-            msg = "Error while reading the MNTBench_all.zip file."
+            msg = f"Error while reading {BENCHMARK_ARCHIVE_ASSET}."
             raise RuntimeError(msg)
 
         if not self.backend.init_database():
@@ -80,11 +80,6 @@ def index() -> str:
 
 @app.route(f"{PREFIX}/get_pre_gen", methods=["POST", "GET"])
 def download_pre_gen_zip() -> Response:
-    archive = SERVER.backend.mntbench_all_zip
-    assert archive is not None
-    assert archive.filename is not None
-    filename = Path(archive.filename).name
-
     if SERVER.activate_logging:
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H-%M-%S")
         app.logger.info("###### Start ######")
@@ -94,7 +89,7 @@ def download_pre_gen_zip() -> Response:
 
     return send_from_directory(
         SERVER.target_location,
-        filename,
+        BENCHMARK_ARCHIVE_ASSET,
         as_attachment=True,
         mimetype="application/zip",
         download_name="MNTBench_all.zip",
@@ -265,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run the local MNT Bench viewer.")
     parser.add_argument("--skip-question", action="store_true", help="Download missing benchmarks without prompting.")
     parser.add_argument("--activate-logging", action="store_true", help="Log benchmark downloads.")
-    parser.add_argument("--target-location", help="Directory containing MNTBench_all.zip.")
+    parser.add_argument("--target-location", help=f"Directory for {BENCHMARK_ARCHIVE_ASSET}.")
     parser.add_argument("--debug", action="store_true", help="Enable Flask debug mode.")
     args = parser.parse_args(argv)
     start_server(

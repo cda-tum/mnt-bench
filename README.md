@@ -136,11 +136,12 @@ mnt.bench
 This first searches for the most recent version of the benchmark files on GitHub and offers to download them.
 The archive is stored in `~/.mntbench` by default. Afterwards, the webserver is started locally.
 The package includes an empty `MNTBench_all.zip` placeholder. The viewer downloads `MNTBench_repaired.zip` from the
-newest compatible release and caches it as `MNTBench_all.zip`. This archive corrects the QCA ONE layouts for
+newest compatible release and caches it under the same name. This archive corrects the QCA ONE layouts for
 `router` and `c5315` and three Bestagon layouts for `c2670`. It retains the original FGL format and tile dimensions.
 If you have the original archive, the first launch downloads the corrected copy (about 1.8 GB).
 For offline use, place `MNTBench_repaired.zip` in a directory and run `mnt-bench --target-location /path/to/directory`.
-The viewer verifies the file in place and leaves an older `MNTBench_all.zip` in that directory untouched.
+The viewer verifies this file in place and leaves an older `MNTBench_all.zip` in that directory untouched.
+The full download in the browser is still named `MNTBench_all.zip`. For offline use, save it as `MNTBench_repaired.zip`.
 Downloaded and cached archives must match the SHA-256 checksum embedded in the package. A failed download is discarded
 without replacing the existing archive. When publishing new benchmark data, update `BENCHMARK_ARCHIVE_SHA256` in
 `backend.py` from a separately verified release asset; do not trust a checksum fetched alongside the download.
@@ -173,7 +174,7 @@ and checks both `uv tool install` and `uvx`. Publishing and hosted deployments a
 The viewer uses packaged measurements and previews tied to the archive checksum. It runs on Python 3.10 without installing fiction. To regenerate both files from the repository root, use a machine with enough memory to read the largest FGL files (over 2 GB of XML before parsing).
 
 ```sh
-uv run --python 3.13 --with mnt.pyfiction==0.9.0 python tools/index_layouts.py /path/to/MNTBench_all.zip
+uv run --python 3.13 --with mnt.pyfiction==0.9.0 python tools/index_layouts.py /path/to/MNTBench_repaired.zip
 ```
 
 ## Installation, browser, and dependency checks

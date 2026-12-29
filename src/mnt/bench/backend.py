@@ -467,7 +467,7 @@ class Backend:
         target_location: str,
         skip_question: bool = False,
     ) -> bool:
-        huge_zip_path = Path(target_location) / "MNTBench_all.zip"
+        archive_path = Path(target_location) / BENCHMARK_ARCHIVE_ASSET
         expected_sizes = (
             {
                 filename: int(dimensions["size_uncompressed"])
@@ -479,26 +479,40 @@ class Backend:
         )
 
         print("Searching for local benchmarks...")
-        # Accept the verified release asset in place, alongside an older installation's cache.
-        for candidate_path in (huge_zip_path, huge_zip_path.with_name(BENCHMARK_ARCHIVE_ASSET)):
-            if not candidate_path.is_file():
-                continue
+        # Older versions atomically replace MNTBench_all.zip. Give a verified copy under
+        # that name its own directory entry before opening it for either download route.
+        legacy = archive_path.with_name("MNTBench_all.zip")
+        if (
+            not archive_path.exists()
+            and legacy.is_file()
+            and not legacy.is_symlink()
+            and _archive_sha256(legacy) == BENCHMARK_ARCHIVE_SHA256
+        ):
             try:
-                if _archive_sha256(candidate_path) != BENCHMARK_ARCHIVE_SHA256:
+                archive_path.hardlink_to(legacy)
+            except FileExistsError:
+                pass  # Another process populated the cache. Verify its copy below.
+            except OSError as error:
+                msg = f"Could not link the verified local archive. Save it as {archive_path} for offline use."
+                raise RuntimeError(msg) from error
+
+        local_benchmarks_available = False
+        if archive_path.is_file():
+            try:
+                if _archive_sha256(archive_path) != BENCHMARK_ARCHIVE_SHA256:
                     msg = "Local benchmark archive has an unexpected SHA-256 checksum."
                     raise BadZipFile(msg)
-                with ZipFile(candidate_path) as archive:
+                with ZipFile(archive_path) as archive:
                     archive_entries = archive.infolist()
                     archive_sizes = {info.filename: info.file_size for info in archive_entries}
-                    if archive_sizes and (
+                    local_benchmarks_available = bool(archive_sizes) and (
                         expected_sizes is None
                         or (len(archive_entries) == len(expected_sizes) and archive_sizes == expected_sizes)
-                    ):
-                        huge_zip_path = candidate_path
-                        break
+                    )
             except BadZipFile as error:
                 print(f"Local benchmark archive is invalid. {error}")
-        else:
+
+        if not local_benchmarks_available:
             print("No benchmarks found. Querying GitHub...")
             try:
                 mntbench_module_version = metadata.version("mnt.bench")
@@ -548,7 +562,7 @@ class Backend:
 
         if self.mntbench_all_zip is not None:
             self.mntbench_all_zip.close()
-        self.mntbench_all_zip = ZipFile(huge_zip_path, mode="r")
+        self.mntbench_all_zip = ZipFile(archive_path, mode="r")
         return True
 
     @staticmethod
@@ -558,7 +572,7 @@ class Backend:
         expected_sizes: Mapping[str, int] | None = None,
     ) -> None:
         print("Start downloading benchmarks...")
-        destination = Path(target_location) / "MNTBench_all.zip"
+        destination = Path(target_location) / BENCHMARK_ARCHIVE_ASSET
         destination.parent.mkdir(parents=True, exist_ok=True)
         descriptor, filename = mkstemp(dir=destination.parent, prefix=".MNTBench-", suffix=".zip.part")
         temporary_destination = Path(filename)
@@ -647,7 +661,7 @@ class Backend:
             area = ""
 
         else:
-            msg = "Unknown file type in MNTBench_all.zip"
+            msg = f"Unknown file type in {BENCHMARK_ARCHIVE_ASSET}"
             raise RuntimeError(msg)
 
         size_uncompressed = round(layout_dimensions.get("size_uncompressed", 0))
