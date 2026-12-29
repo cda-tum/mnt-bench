@@ -28,7 +28,7 @@ class Server:
     ) -> None:
         self.backend = Backend()
 
-        self.target_location = str(Path(target_location).expanduser())
+        self.target_location = str(Path(target_location).expanduser().resolve())
         self.backend.layout_dimensions = self.backend.read_layout_dimensions_from_json(
             str(resources.files("mnt.bench") / "static" / "files")
         )

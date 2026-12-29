@@ -532,7 +532,8 @@ def flask_client(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
     )
-    Server(skip_question=True, activate_logging=False, target_location=str(benchmark_directory))
+    monkeypatch.chdir(benchmark_directory)
+    Server(skip_question=True, activate_logging=False, target_location=".")
 
     with app.test_client() as client:
         yield client

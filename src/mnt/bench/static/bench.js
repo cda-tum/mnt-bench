@@ -103,7 +103,7 @@
     byId("input-ordering").disabled = !checked("ortho");
     byId("cost-options").disabled = !checked("gold");
     byId("clock-help").textContent = checked("best-layout")
-      ? "Smallest layouts include their chosen scheme and algorithm."
+      ? "Each BEST layout has a fixed clocking scheme."
       : "Any scheme when none selected.";
   }
 
@@ -206,7 +206,7 @@
       const library = appendText(row, "td", "");
       appendText(library, "span", record[2] || "—", record[2] ? "library-label" + (record[2] === "Bestagon" ? " sidb" : "") : "muted");
       if (!metricsView) appendText(row, "td", record[3] || "—", "clock-label");
-      const algorithm = appendText(row, "td", record[4] || (record[13].endsWith("_BEST.fgl") ? "Best available" : "—"));
+      const algorithm = appendText(row, "td", record[4] || (record[13].endsWith("_BEST.fgl") ? "BEST" : "—"));
       const variant = [
         record[7] && record[7] !== "✗" ? record[7].replace("Area-Crossing Product", "Area × crossings") : "",
         record[5] === "✓" ? "optimized" : "",
