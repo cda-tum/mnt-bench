@@ -7,12 +7,12 @@ from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING
+from zipfile import BadZipFile
 
 import humanize
 from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
 
 from mnt.bench.backend import Backend, layout_preview_data
-from mnt.bench.iwls93 import IWLS93_FILES
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -97,24 +97,6 @@ def download_pre_gen_zip() -> Response:
     )
 
 
-def _stream_zip(file_paths: list[str], filename: str) -> Response:
-    return app.response_class(
-        SERVER.backend.generate_zip_ephemeral_chunks(file_paths),
-        mimetype="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        direct_passthrough=True,
-    )
-
-
-@app.get(f"{PREFIX}/iwls93.zip")
-def download_iwls93() -> Response:
-    """Stream the network-only collection from the verified library archive."""
-    archive = SERVER.backend.mntbench_all_zip
-    if archive is None or not set(IWLS93_FILES).issubset(archive.namelist()):
-        abort(404)
-    return _stream_zip(IWLS93_FILES, "MNTBench_IWLS93.zip")
-
-
 @app.route(f"{PREFIX}/download", methods=["POST", "GET"])
 def download_data() -> str | Response:
     """Triggers the downloading process of all benchmarks according to the user's input."""
@@ -135,7 +117,12 @@ def download_data() -> str | Response:
                 app.logger.info("###### End ######")
 
             if file_paths:
-                return _stream_zip(file_paths, f"MNTBench_{timestamp}.zip")
+                return app.response_class(
+                    SERVER.backend.generate_zip_ephemeral_chunks(file_paths),
+                    mimetype="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="MNTBench_{timestamp}.zip"'},
+                    direct_passthrough=True,
+                )
 
         elif selected_action == "submitTable":
             try:
@@ -178,6 +165,25 @@ def download_data() -> str | Response:
             return render_template("error.html", error_message="Invalid button selected!")
 
     return index()
+
+
+@app.get(f"{PREFIX}/iwls93.zip")
+def download_iwls93() -> Response:
+    """Stream the network-only collection from the verified library archive."""
+    backend = SERVER.backend
+    archive = backend.mntbench_all_zip
+    if archive is None or not set(backend.iwls93_files).issubset(archive.namelist()):
+        abort(404)
+    try:
+        chunks = backend.generate_zip_ephemeral_chunks(backend.iwls93_files)
+    except (OSError, BadZipFile):
+        abort(503, description="The benchmark archive is unavailable. Restart MNT Bench to reload it.")
+    return app.response_class(
+        chunks,
+        mimetype="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="MNTBench_IWLS93.zip"'},
+        direct_passthrough=True,
+    )
 
 
 @app.get(f"{PREFIX}/preview/<name>")
