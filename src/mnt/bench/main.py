@@ -11,6 +11,7 @@ from zipfile import BadZipFile
 
 import humanize
 from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
+from werkzeug.exceptions import ServiceUnavailable
 
 from mnt.bench.backend import Backend, layout_preview_data
 
@@ -181,8 +182,10 @@ def download_iwls93() -> Response:
             headers={"Content-Disposition": 'attachment; filename="MNTBench_IWLS93.zip"'},
             direct_passthrough=True,
         )
-    except (OSError, BadZipFile):
-        raise abort(503, description="The benchmark archive is unavailable. Restart MNT Bench to reload it.")
+    except (OSError, BadZipFile) as exc:
+        raise ServiceUnavailable(
+            description="The benchmark archive is unavailable. Restart MNT Bench to reload it."
+        ) from exc
 
 
 @app.get(f"{PREFIX}/preview/<name>")
