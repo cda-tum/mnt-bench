@@ -1,4 +1,4 @@
-{"archive_sha256": "7d3549b89b8215c8f24b58cb98b2c6b9e4c47c4023b7eaf851c0e37ab85281b9",
+{"archive_sha256": "cf16ea27c41a5266c12ace3f6a05ae2ce1b714252ae37b3ab45bb0ce58aeefda",
  "layouts": {
     "1bitAdderAOIG_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 6, "wires": 19, "path": 9, "cycles": 1, "errors": 0},
     "1bitAdderAOIG_Bestagon_ROW_exact_UnOpt_UnOrd_area.fgl": {"clocking": "ROW", "gates": 5, "wires": 19, "path": 9, "cycles": 1, "errors": 0},
@@ -162,7 +162,7 @@
     "HA_ONE_BEST.fgl": {"clocking": "USE", "gates": 4, "wires": 10, "path": 9, "cycles": 1, "errors": 0},
     "HA_ONE_ESR_exact_UnOpt_UnOrd_area.fgl": {"clocking": "ESR", "gates": 6, "wires": 19, "path": 12, "cycles": 1, "errors": 0},
     "HA_ONE_RES_NanoPlaceR_UnOpt_UnOrd_area.fgl": {"clocking": "RES", "gates": 6, "wires": 37, "path": 19, "cycles": 2, "errors": 0},
-    "HA_ONE_RES_exact_UnOpt_UnOrd_area.fgl": {"clocking": "RES", "gates": 6, "wires": 23, "path": 13, "cycles": 2, "errors": 0},
+    "HA_ONE_RES_exact_UnOpt_UnOrd_area.fgl": {"clocking": "RES", "gates": 6, "wires": 10, "path": 9, "cycles": 1, "errors": 0},
     "HA_ONE_USE_NanoPlaceR_UnOpt_UnOrd_area.fgl": {"clocking": "USE", "gates": 6, "wires": 31, "path": 21, "cycles": 4, "errors": 0},
     "HA_ONE_USE_exact_UnOpt_UnOrd_area.fgl": {"clocking": "USE", "gates": 6, "wires": 15, "path": 11, "cycles": 2, "errors": 0},
     "adder_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 637, "wires": 263508, "path": 1273, "cycles": 55, "errors": 0},
