@@ -144,9 +144,9 @@ def download_data() -> str | Response:
                     excel_file = io.BytesIO()
                     table.to_excel(excel_file, index=False, engine="openpyxl")  # Specify the engine as openpyxl
                     file_data = excel_file.getvalue()
-                elif format_type == "json":
-                    content_type = "application/json"
-                    file_extension = "json"
+                elif format_type in {"jsonl", "json"}:  # Older forms submit "json" for JSON Lines.
+                    content_type = "application/x-ndjson"
+                    file_extension = "jsonl"
                     file_data = table.to_json(orient="records", lines=True)
                 else:
                     e = f"Unsupported format: {format_type}"
