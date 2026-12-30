@@ -41,8 +41,8 @@
         </fieldset>
       </details>
       <div class="best-layout-option">
-        <label for="best-layout"><span>{{ icon('layers') }} Smallest layouts only</span><input id="best-layout" name="best-layout" type="checkbox" value="true" role="switch"></label>
-        <p>Best available layout area for each function and gate library.</p>
+        <label for="best-layout"><span>{{ icon('layers') }} BEST layouts only</span><input id="best-layout" name="best-layout" type="checkbox" value="true" role="switch"></label>
+        <p>One layout marked BEST in the archive per function and gate library.</p>
       </div>
       <details class="filter-section" open>
         <summary>Clocking scheme {{ icon('chevron') }}</summary>
@@ -116,14 +116,19 @@
         </div>
         <div class="results-toolbar">
           <div class="results-summary" aria-live="polite" aria-atomic="true"><span id="results-status">Finding your benchmarks…</span></div>
+          <div class="result-view" role="group" aria-label="Table view">
+            <button type="button" aria-pressed="true" data-view="files">Files</button>
+            <button type="button" aria-pressed="false" data-view="metrics">Metrics</button>
+          </div>
           <div class="export-controls"><label class="sr-only" for="format">Table export format</label><select name="format" id="format"><option value="csv">CSV</option><option value="excel">Excel</option><option value="json">JSONL</option></select><button type="submit" class="button button-quiet" name="button" value="submitTable" id="export-button" disabled>{{ icon('download') }} Export table</button></div>
         </div>
+        <p id="metric-guide" hidden>Critical path counts gates, wires and terminals. Throughput is measured in results per clock cycle.</p>
         <div class="table-scroll" id="results-container" tabindex="0" aria-label="Benchmark results. Scroll horizontally for more columns." aria-busy="true">
           <table class="benchmark-table">
             <caption class="sr-only">Matching benchmarks. Activate a column heading to sort; inspect a benchmark for all file details.</caption>
             <thead><tr>
-              {% for label, key in [('Benchmark', 0), ('Gate library', 2), ('Clocking', 3), ('Algorithm', 4), ('Dimensions', 10), ('File size', 12)] %}
-              <th scope="col" {% if loop.first %}aria-sort="ascending"{% endif %}><button type="button" data-sort="{{ key }}">{{ label }} <span aria-hidden="true">↕</span></button></th>
+              {% for label, key in [('Benchmark', 0), ('Gate library', 2), ('Clocking', 3), ('Algorithm', 4), ('Dimensions', 10), ('File size', 12), ('Gates', 14), ('Wires', 15), ('Critical path', 16), ('Throughput', 17)] %}
+              <th scope="col" {% if key >= 14 %}data-columns="metrics" hidden{% elif key in [3, 12] %}data-columns="files"{% endif %} {% if loop.first %}aria-sort="ascending"{% endif %}><button type="button" data-sort="{{ key }}">{{ label }} <span aria-hidden="true">↕</span></button></th>
               {% endfor %}
               <th scope="col"><span class="sr-only">File details</span></th>
             </tr></thead>
@@ -150,6 +155,7 @@
 </div>
 {% endblock %}
 {% block dialogs %}
+<script src="{{ url_for('static', filename='layout.js') }}" defer></script>
 <dialog id="citation-dialog" aria-labelledby="citation-title">
   <div class="dialog-heading"><div><div class="eyebrow">SUPPORT OPEN RESEARCH</div><h2 id="citation-title">Cite MNT Bench</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Close citation">{{ icon('close') }}</button></div>
   <p>If you use the library in your research, please cite the following publication.</p>
@@ -163,8 +169,31 @@
   <p id="citation-status" class="field-help" role="status"></p>
   <p class="field-help">Please also consider citing the <a href="https://fiction.readthedocs.io/en/latest/publications.html" target="_blank" rel="noopener noreferrer">algorithms used to create your layouts</a>.</p>
 </dialog>
-<dialog id="file-dialog" aria-labelledby="file-title">
+<dialog id="file-dialog" data-preview-url="{{ url_for('layout_preview', name='') }}" aria-labelledby="file-title">
   <div class="dialog-heading"><div><div class="eyebrow">BENCHMARK DETAILS</div><h2 id="file-title"></h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Close benchmark details">{{ icon('close') }}</button></div>
-  <code id="file-name" class="file-name"></code><dl id="file-details" class="file-details"></dl>
+  <code id="file-name" class="file-name"></code>
+  <p id="layout-note" hidden></p>
+  <div id="layout-panel" hidden>
+    <div class="layout-figure">
+      <div id="preview-frame" tabindex="0" role="region" aria-label="Layout preview. Scroll to pan when zoomed.">
+        <canvas id="tile-map" width="1800" height="1200" role="img" aria-label="Gate-level layout" hidden></canvas>
+        <span id="preview-message" role="status"></span>
+      </div>
+      <div class="preview-tools">
+        <div class="tile-legend"><span>Input</span><span>Gate</span><span>Wire</span><span>Output</span></div>
+        <div role="group" aria-label="Preview zoom">
+          <button type="button" id="shrink-map" aria-label="Zoom out">−</button>
+          <button type="button" id="fit-map">Fit</button>
+          <button type="button" id="enlarge-map" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="layout-stats">
+      <h3 id="tile-size"></h3>
+      <dl id="layout-metrics"></dl>
+      <p id="map-scale"></p>
+    </div>
+  </div>
+  <dl id="file-details" class="file-details"></dl>
 </dialog>
 {% endblock %}

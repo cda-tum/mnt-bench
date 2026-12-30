@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
 import os
 import re
 from dataclasses import dataclass
+from functools import cache
 from importlib import metadata
 from pathlib import Path
 from shutil import copyfileobj
@@ -33,6 +35,49 @@ def _archive_sha256(path: Path) -> str:
         for chunk in iter(lambda: archive.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+@cache
+def _layout_index() -> dict[str, Any]:
+    path = Path(__file__).parent / "static/files/layout_metrics.json"
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+def layout_metrics() -> dict[str, dict[str, Any] | None]:
+    """Only show offline measurements that belong to the pinned release archive."""
+    data = _layout_index()
+    if data["archive_sha256"] != BENCHMARK_ARCHIVE_SHA256:
+        return {}
+    layouts: dict[str, dict[str, Any] | None] = data["layouts"]
+    return layouts
+
+
+@cache
+def _previews() -> dict[str, dict[str, Any]]:
+    with gzip.open(Path(__file__).with_name("layout_previews.json.gz"), "rt", encoding="utf-8") as file:
+        data: dict[str, dict[str, Any]] = json.load(file)
+    return data
+
+
+def layout_preview_data(name: str) -> dict[str, Any] | None:
+    return _previews().get(name) if layout_metrics().get(name) else None
+
+
+def _measurements(filename: str) -> tuple[int | str, int | str, int | str, int | str, float | str, str]:
+    metrics = layout_metrics()
+    if filename not in metrics:
+        return "", "", "", "", "", ""
+    row = metrics[filename]
+    if row is None:
+        return "", "", "", "", "", "fiction 0.9 cannot read this FGL file."
+    note = ""
+    if row["errors"]:
+        note = f"{row['errors']} design-rule errors. Timing unavailable."
+        if filename == "router_ONE_BEST.fgl":
+            note += " Two disconnected inputs cause a mismatch with router.v."
+    cycles = row["cycles"]
+    return row["gates"], row["wires"], row["path"] or "", cycles or "", 1 / cycles if cycles else "", note
 
 
 @dataclass
@@ -142,7 +187,7 @@ class Backend:
 
     def filter_database(self, benchmark_config: BenchmarkConfiguration) -> pd.DataFrame:
         """Filter the database according to a benchmark configuration."""
-        colnames = list(ParsedBenchmarkName.__annotations__.keys())
+        colnames = [*ParsedBenchmarkName.__annotations__, *_METRIC_COLUMNS]
         if self.database is None or self.database.empty:
             return pd.DataFrame(columns=colnames)
 
@@ -176,7 +221,7 @@ class Backend:
                 gate_rows = gate_rows.loc[gate_rows["library"].isin(libraries)]
 
             if benchmark_config.best:
-                gate_rows = gate_rows.loc[gate_rows["clocking_scheme"] == "best"]
+                gate_rows = gate_rows.loc[gate_rows["filename"].str.lower().str.endswith("_best.fgl")]
             else:
                 clocking_schemes = [
                     scheme
@@ -347,6 +392,7 @@ class Backend:
             "size_uncompressed": "File Size (uncompressed)",
             "size_compressed": "File Size (compressed)",
             "filename": "Filename",
+            **_METRIC_COLUMNS,
         }
         table.columns = [column_mapping.get(col, col) for col in table.columns]
         return table
@@ -569,13 +615,16 @@ class Backend:
         layout_dimensions = layout_dimensions.get(filename, {})
 
         if filename.endswith(".fgl"):
-            is_best_fgl = "best.fgl" in filename.lower()
+            is_best_fgl = filename.lower().endswith("_best.fgl")
             specs = filename.split(".", maxsplit=1)[0].lower().split("_")
 
             benchmark = "_".join(specs[0 : -(2 if is_best_fgl else 6)])
             if benchmark == "xor":
                 benchmark = "xor2"
             library, clocking_scheme, *additional_specs = specs[-2:] if is_best_fgl else specs[-6:]
+            if is_best_fgl:
+                # BEST identifies the selection, while the actual clock drives filters and exports.
+                clocking_scheme = (layout_metrics().get(filename) or {}).get("clocking", "").lower()
             physical_design_algorithm, optimized, ordered, cost = additional_specs + [""] * (4 - len(additional_specs))
 
             level = "gate"
@@ -652,6 +701,16 @@ def parse_benchmark_id_from_form_key(k: str) -> int | bool:
     return False
 
 
+_METRIC_COLUMNS = {
+    "gates": "Logic Gates",
+    "wires": "Wires",
+    "path": "Critical Path (objects)",
+    "cycles": "Cycles per Result",
+    "throughput": "Throughput (results per cycle)",
+    "note": "Layout Note",
+}
+
+
 def create_database(backend: Backend, zip_file: ZipFile) -> pd.DataFrame:
     """Creates the database based on the provided directories.
     Keyword arguments:
@@ -669,7 +728,10 @@ def create_database(backend: Backend, zip_file: ZipFile) -> pd.DataFrame:
 
     colnames = list(ParsedBenchmarkName.__annotations__.keys())
 
-    return pd.DataFrame(rows_list, columns=colnames)
+    database = pd.DataFrame(rows_list, columns=colnames)
+    measurements = [_measurements(row.filename) for row in rows_list]
+    database[list(_METRIC_COLUMNS)] = pd.DataFrame(measurements, columns=list(_METRIC_COLUMNS))
+    return database
 
 
 def handle_github_api_request(repo_url: str) -> requests.Response:

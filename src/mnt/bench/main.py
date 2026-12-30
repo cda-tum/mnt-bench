@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import humanize
-from flask import Flask, cli, jsonify, make_response, render_template, request, send_from_directory
+from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
 
-from mnt.bench.backend import Backend
+from mnt.bench.backend import Backend, layout_preview_data
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -28,7 +28,7 @@ class Server:
     ) -> None:
         self.backend = Backend()
 
-        self.target_location = str(Path(target_location).expanduser())
+        self.target_location = str(Path(target_location).expanduser().resolve())
         self.backend.layout_dimensions = self.backend.read_layout_dimensions_from_json(
             str(resources.files("mnt.bench") / "static" / "files")
         )
@@ -164,6 +164,15 @@ def download_data() -> str | Response:
             return render_template("error.html", error_message="Invalid button selected!")
 
     return index()
+
+
+@app.get(f"{PREFIX}/preview/<name>")
+def layout_preview(name: str) -> Response:
+    """Serve a bounded tile map without expanding the benchmark archive on a request."""
+    drawing = layout_preview_data(name)
+    if drawing is None:
+        abort(404)
+    return jsonify(drawing)
 
 
 @app.route(f"{PREFIX}/legal")

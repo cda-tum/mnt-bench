@@ -532,7 +532,8 @@ def flask_client(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
     )
-    Server(skip_question=True, activate_logging=False, target_location=str(benchmark_directory))
+    monkeypatch.chdir(benchmark_directory)
+    Server(skip_question=True, activate_logging=False, target_location=".")
 
     with app.test_client() as client:
         yield client
@@ -797,3 +798,55 @@ def test_cli_starts_server_with_defaults(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert server_arguments == [(str(tmp_path / ".mntbench"), True, True)]
     assert run_arguments == [(True, 5001)]
+
+
+def test_packaged_layout_measurements() -> None:
+    backend = Backend()
+    backend.layout_dimensions = Backend.read_layout_dimensions_from_json(TARGET_LOCATION)
+    filenames = [
+        "mux21_ONE_BEST.fgl",
+        "xnor2_Bestagon_BEST.fgl",
+        "sin_ONE_BEST.fgl",
+        "router_ONE_BEST.fgl",
+        "c5315_ONE_BEST.fgl",
+        "mux21.v",
+    ]
+    with ZipFile(BytesIO(), "w") as archive:
+        for name in filenames:
+            archive.writestr(name, b"")
+        backend.database = backend_module.create_database(backend, archive)
+        table = backend.prettify_table(backend.database.copy()).set_index("Filename")
+
+    config = replace(BASE_CONFIGURATION, gate=True, twoddwave=True)
+    assert backend.get_selected_file_paths(backend.get_updated_table(config)) == ["mux21_ONE_BEST.fgl"]
+    assert backend.get_updated_table(replace(config, twoddwave=False, row=True)).empty
+
+    mux = table.loc["mux21_ONE_BEST.fgl"]
+    assert mux["Clocking Scheme"] == "2DDWave"
+    assert (mux["Logic Gates"], mux["Wires"], mux["Critical Path (objects)"]) == (4, 3, 6)
+    assert table.loc["xnor2_Bestagon_BEST.fgl", "Wires"] == 0
+    assert table.loc["sin_ONE_BEST.fgl", "Throughput (results per cycle)"] == pytest.approx(1 / 6)
+    router = table.loc["router_ONE_BEST.fgl"]
+    assert "3 design-rule errors" in router["Layout Note"]
+    assert router["Critical Path (objects)"] == router["Cycles per Result"] == ""
+    assert "cannot read" in table.loc["c5315_ONE_BEST.fgl", "Layout Note"]
+    assert table.loc["mux21.v", "Logic Gates"] == ""
+
+
+def test_packaged_previews(monkeypatch: pytest.MonkeyPatch) -> None:
+    with app.test_client() as client:
+        url = "/mntbench/preview/mux21_ONE_BEST.fgl"
+        mux = client.get(url).get_json()
+        assert (mux["width"], mux["height"], mux["step"]) == (3, 4, 1)
+        assert len(mux["tiles"]) == len(mux["links"]) == 12
+        assert any(mask >= 1 << 9 for mask in mux["links"])
+        assert client.get("/mntbench/preview/mux21_Bestagon_BEST.fgl").get_json()["hexagonal"]
+        overview = client.get("/mntbench/preview/sin_ONE_BEST.fgl").get_json()
+        assert overview["step"] > 1
+        assert len(overview["tiles"]) <= 96**2
+        for name in ("mux21.v", "unknown.fgl", "c5315_ONE_BEST.fgl"):
+            assert client.get(f"/mntbench/preview/{name}").status_code == 404
+
+        monkeypatch.setattr(backend_module, "BENCHMARK_ARCHIVE_SHA256", "different release")
+        assert client.get(url).status_code == 404
+        assert backend_module.layout_metrics() == {}
