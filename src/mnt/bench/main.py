@@ -175,15 +175,14 @@ def download_iwls93() -> Response:
     if archive is None or not set(backend.iwls93_files).issubset(archive.namelist()):
         abort(404)
     try:
-        chunks = backend.generate_zip_ephemeral_chunks(backend.iwls93_files)
+        return app.response_class(
+            backend.generate_zip_ephemeral_chunks(backend.iwls93_files),
+            mimetype="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="MNTBench_IWLS93.zip"'},
+            direct_passthrough=True,
+        )
     except (OSError, BadZipFile):
         abort(503, description="The benchmark archive is unavailable. Restart MNT Bench to reload it.")
-    return app.response_class(
-        chunks,
-        mimetype="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="MNTBench_IWLS93.zip"'},
-        direct_passthrough=True,
-    )
 
 
 @app.get(f"{PREFIX}/preview/<name>")
