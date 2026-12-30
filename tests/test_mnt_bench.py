@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from contextlib import contextmanager
 from dataclasses import replace
 from importlib import metadata, resources
@@ -584,6 +585,7 @@ def test_flask_server(flask_client: FlaskClient) -> None:
     ):
         assert f'name="{name}"' in html
     assert 'action="/mntbench/download"' in html
+    assert '<option value="jsonl">JSONL</option>' in html
     assert 'data-summary-url="/mntbench/get_num_benchmarks"' in html
     assert 'href="/mntbench/bench.css"' in html
     assert 'src="/mntbench/bench.js"' in html
@@ -708,13 +710,21 @@ def test_guide_illustrations(flask_client: FlaskClient) -> None:
     [
         ("csv", "text/csv", "csv"),
         ("excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
-        ("json", "application/json", "json"),
+        ("jsonl", "application/x-ndjson", "jsonl"),
+        ("json", "application/x-ndjson", "jsonl"),
     ],
 )
 def test_table_exports(flask_client: FlaskClient, format_name: str, content_type: str, extension: str) -> None:
     response = flask_client.post(
         "/mntbench/download",
-        data={"button": "submitTable", "format": format_name, "selectBench_1": "true", "network": "true"},
+        data={
+            "button": "submitTable",
+            "format": format_name,
+            "selectBench_1": "true",
+            "network": "true",
+            "gate": "true",
+            "best-layout": "true",
+        },
     )
     assert response.status_code == 200
     assert response.mimetype == content_type
@@ -725,11 +735,11 @@ def test_table_exports(flask_client: FlaskClient, format_name: str, content_type
     elif format_name == "csv":
         table = pd.read_csv(StringIO(response.get_data(as_text=True)))
     else:
-        table = pd.read_json(StringIO(response.get_data(as_text=True)), lines=True)
+        table = pd.DataFrame([json.loads(line) for line in response.data.splitlines()])
 
-    assert table["Filename"].to_list() == ["mux21.v"]
-    assert table["Benchmark Function"].to_list() == ["MUX 2:1"]
-    assert table["Abstraction Level"].to_list() == ["Network"]
+    assert table["Filename"].to_list() == ["mux21_ONE_BEST.fgl", "mux21.v"]
+    assert table["Benchmark Function"].to_list() == ["MUX 2:1", "MUX 2:1"]
+    assert table["Abstraction Level"].to_list() == ["Gate-level", "Network"]
 
 
 def test_empty_selection_and_export_error(flask_client: FlaskClient) -> None:

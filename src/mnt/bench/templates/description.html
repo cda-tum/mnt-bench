@@ -100,6 +100,17 @@
         <code>.v</code> files and gate-level fiction <code>.fgl</code> files.
         The filenames describe the configuration of each layout.
       </p>
+      <p>
+        The explorer lists circuits with layouts. Another 93 IWLS93 Verilog
+        files have no layouts and are available only in the
+        <a href="{{ url_for('download_pre_gen_zip') }}">complete library ZIP</a>.
+      </p>
+      <p>
+        Compared with the original ISCAS85 and EPFL circuits, <code>c2670</code>,
+        <code>c7552</code>, <code>ctrl</code>, <code>router</code> and <code>i2c</code>
+        omit outputs that are constant or copy an input directly. The <code>i2c</code>
+        network also omits unused inputs. Check the included Verilog files for the port lists.
+      </p>
       <p class="notice">
         Not every benchmark is necessarily available for every possible
         configuration of the available options. For example, for large
@@ -120,7 +131,7 @@
             <th scope="row">Gate-level</th>
             <td><code>&lt;benchmark_identifier&gt;_&lt;library&gt;_&lt;clocking_scheme&gt;_&lt;algorithm&gt;_&lt;optimized&gt;_&lt;input-ordered&gt;_&lt;cost_objective&gt;.fgl</code></td>
             <td>
-              <p><code>mux21_Bestagon_ROW_gold_Opt_Ord_crossings.fgl</code></p>
+              <p><code>mux21_Bestagon_ROW_gold_Opt_UnOrd_crossings.fgl</code></p>
               <p><code>mux21_ONE_USE_NanoPlaceR_UnOpt_UnOrd_area.fgl</code></p>
             </td>
           </tr>

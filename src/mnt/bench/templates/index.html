@@ -120,14 +120,14 @@
             <button type="button" aria-pressed="true" data-view="files">Files</button>
             <button type="button" aria-pressed="false" data-view="metrics">Metrics</button>
           </div>
-          <div class="export-controls"><label class="sr-only" for="format">Table export format</label><select name="format" id="format"><option value="csv">CSV</option><option value="excel">Excel</option><option value="json">JSONL</option></select><button type="submit" class="button button-quiet" name="button" value="submitTable" id="export-button" disabled>{{ icon('download') }} Export table</button></div>
+          <div class="export-controls"><label class="sr-only" for="format">Table export format</label><select name="format" id="format"><option value="csv">CSV</option><option value="excel">Excel</option><option value="jsonl">JSONL</option></select><button type="submit" class="button button-quiet" name="button" value="submitTable" id="export-button" disabled>{{ icon('download') }} Export table</button></div>
         </div>
         <p id="metric-guide" hidden>Critical path counts gates, wires and terminals. Throughput is measured in results per clock cycle.</p>
         <div class="table-scroll" id="results-container" tabindex="0" aria-label="Benchmark results. Scroll horizontally for more columns." aria-busy="true">
           <table class="benchmark-table">
             <caption class="sr-only">Matching benchmarks. Activate a column heading to sort; inspect a benchmark for all file details.</caption>
             <thead><tr>
-              {% for label, key in [('Benchmark', 0), ('Gate library', 2), ('Clocking', 3), ('Algorithm', 4), ('Dimensions', 10), ('File size', 12), ('Gates', 14), ('Wires', 15), ('Critical path', 16), ('Throughput', 17)] %}
+              {% for label, key in [('Benchmark', 0), ('Gate library', 2), ('Clocking', 3), ('Algorithm', 4), ('Dimensions', 10), ('Est. compressed size', 12), ('Gates', 14), ('Wires', 15), ('Critical path', 16), ('Throughput', 17)] %}
               <th scope="col" {% if key >= 14 %}data-columns="metrics" hidden{% elif key in [3, 12] %}data-columns="files"{% endif %} {% if loop.first %}aria-sort="ascending"{% endif %}><button type="button" data-sort="{{ key }}">{{ label }} <span aria-hidden="true">↕</span></button></th>
               {% endfor %}
               <th scope="col"><span class="sr-only">File details</span></th>
@@ -141,7 +141,14 @@
           <p id="page-status">Preparing results</p>
           <div class="pagination"><label for="page-size">Rows</label><select id="page-size"><option>10</option><option>25</option><option>50</option></select><button type="button" id="previous-page" class="icon-button" aria-label="Previous page" disabled>{{ icon('chevron', 'reverse') }}</button><span id="page-number">1 / 1</span><button type="button" id="next-page" class="icon-button" aria-label="Next page" disabled>{{ icon('chevron') }}</button></div>
         </div>
-        <div class="download-summary"><span>{{ icon('layers') }} <strong id="compressed-size">—</strong> compressed <span class="summary-divider">/</span> <span id="uncompressed-size">—</span> uncompressed</span><span>All matching files are included in your download.</span></div>
+        <div class="download-summary">
+          <span>
+            {{ icon('layers') }} ZIP estimate <strong id="compressed-size">—</strong>
+            <span class="summary-divider">/</span>
+            <span><span id="uncompressed-size">—</span> uncompressed</span>
+          </span>
+          <span>All matching files are included in your download.</span>
+        </div>
       </section>
       <noscript><p class="notice">Enable JavaScript for live filtering and the results table. You can also <a href="{{ url_for('download_pre_gen_zip') }}">download the complete library</a>.</p></noscript>
     </div>
@@ -195,5 +202,6 @@
     </div>
   </div>
   <dl id="file-details" class="file-details"></dl>
+  <p class="field-help">Compressed sizes are estimates. ZIP headers and compression settings affect the final download size.</p>
 </dialog>
 {% endblock %}
