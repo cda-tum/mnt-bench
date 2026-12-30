@@ -21,6 +21,8 @@ import requests
 from packaging.version import InvalidVersion, Version
 from tqdm import tqdm
 
+from mnt.bench.iwls93 import IWLS93_FILES
+
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Mapping
 
@@ -126,6 +128,7 @@ class ParsedBenchmarkName:
 
 class Backend:
     def __init__(self) -> None:
+        self.iwls93_files = IWLS93_FILES
         self.trindade = [
             {"name": "Multiplexer 2:1", "id": "1", "filename": "mux21"},
             {"name": "XOR", "id": "2", "filename": "xor2"},

@@ -7,9 +7,11 @@ from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING
+from zipfile import BadZipFile
 
 import humanize
 from flask import Flask, abort, cli, jsonify, make_response, render_template, request, send_from_directory
+from werkzeug.exceptions import ServiceUnavailable
 
 from mnt.bench.backend import Backend, layout_preview_data
 
@@ -164,6 +166,26 @@ def download_data() -> str | Response:
             return render_template("error.html", error_message="Invalid button selected!")
 
     return index()
+
+
+@app.get(f"{PREFIX}/iwls93.zip")
+def download_iwls93() -> Response:
+    """Stream the network-only collection from the verified library archive."""
+    backend = SERVER.backend
+    archive = backend.mntbench_all_zip
+    if archive is None or not set(backend.iwls93_files).issubset(archive.namelist()):
+        abort(404)
+    try:
+        return app.response_class(
+            backend.generate_zip_ephemeral_chunks(backend.iwls93_files),
+            mimetype="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="MNTBench_IWLS93.zip"'},
+            direct_passthrough=True,
+        )
+    except (OSError, BadZipFile) as exc:
+        raise ServiceUnavailable(
+            description="The benchmark archive is unavailable. Restart MNT Bench to reload it."
+        ) from exc
 
 
 @app.get(f"{PREFIX}/preview/<name>")

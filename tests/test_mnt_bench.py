@@ -603,6 +603,53 @@ def test_flask_server(flask_client: FlaskClient) -> None:
     assert summary["size_uncompressed"]
 
 
+def test_iwls93_download(flask_client: FlaskClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    guide = flask_client.get("/mntbench/description").get_data(as_text=True)
+    assert 'href="/mntbench/iwls93.zip"' in guide
+    # The small test archive lacks the collection. Never start a partial ZIP.
+    assert flask_client.get("/mntbench/iwls93.zip").status_code == 404
+
+    metadata = json.loads((PACKAGE_FILES / "layout_dimensions.json").read_text(encoding="utf-8"))
+    names = {name for entry in metadata for name in entry}
+    networks = {name for name in names if name.endswith(".v")}
+    layout_sources = {name.split("_ONE_")[0].split("_Bestagon_")[0] + ".v" for name in names if name.endswith(".fgl")}
+    expected = networks - layout_sources
+    assert len(expected) == 93
+
+    source_path = Path("iwls93/MNTBench_all.zip")
+    source_path.parent.mkdir()
+    with ZipFile(source_path, "w") as source:
+        for name in expected | {"mux21.v", "xor.v", "extra.v", "mux21_ONE_BEST.fgl"}:
+            source.writestr(name, f"fixture:{name}")
+    backend = main_module.SERVER.backend
+    monkeypatch.setattr(
+        backend_module, "BENCHMARK_ARCHIVE_SHA256", hashlib.sha256(source_path.read_bytes()).hexdigest()
+    )
+    backend.layout_dimensions = None
+    assert backend.read_mntbench_all_zip(str(source_path.parent), skip_question=True)
+    response = flask_client.get("/mntbench/iwls93.zip?filename=extra.v")
+    assert response.status_code == 200
+    assert response.mimetype == "application/zip"
+    assert response.headers["Content-Disposition"] == 'attachment; filename="MNTBench_IWLS93.zip"'
+    with ZipFile(BytesIO(response.data)) as archive:
+        assert archive.namelist() == sorted(expected)
+        for name in expected:
+            assert archive.read(name) == f"fixture:{name}".encode()
+
+
+@pytest.mark.parametrize("error", [OSError, BadZipFile])
+def test_unavailable_iwls93_archive(
+    flask_client: FlaskClient, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    def unavailable(_files: list[str]) -> None:
+        raise error
+
+    backend = main_module.SERVER.backend
+    monkeypatch.setattr(backend, "iwls93_files", ["mux21.v"])
+    monkeypatch.setattr(backend, "generate_zip_ephemeral_chunks", unavailable)
+    assert flask_client.get("/mntbench/iwls93.zip").status_code == 503
+
+
 @pytest.mark.parametrize("endpoint", ["/mntbench/get_pre_gen", "/mntbench/download"])
 def test_download_logs_do_not_store_credentials(
     flask_client: FlaskClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, endpoint: str
