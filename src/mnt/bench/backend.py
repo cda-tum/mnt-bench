@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 # Keep the original release asset available to clients pinned to its checksum.
 BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
-BENCHMARK_ARCHIVE_SHA256 = "5d316303d09f41421d1f8213cf5582008c4e335e8e27b49821ca25ea6a8be658"
+BENCHMARK_ARCHIVE_SHA256 = "b3804b3fbbfe58b97eb940ebf98d7c6e214b0c868271944d7da42f8577a0f7b7"
 
 
 def _same_archive(verified: os.stat_result | None, current: os.stat_result) -> bool:
