@@ -329,10 +329,10 @@
   },
   {
     "1bitAdderMaj_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 18,
-      "y": 15,
-      "size_compressed": 2354.0,
-      "size_uncompressed": 47257
+      "x": 14,
+      "y": 18,
+      "size_compressed": 2297.0,
+      "size_uncompressed": 46375
     }
   },
   {
@@ -705,10 +705,10 @@
   },
   {
     "cm82a_5_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 16,
-      "y": 23,
-      "size_compressed": 3501.0,
-      "size_uncompressed": 77469
+      "x": 15,
+      "y": 20,
+      "size_compressed": 3525.0,
+      "size_uncompressed": 77106
     }
   },
   {
@@ -905,10 +905,10 @@
   },
   {
     "2bitAdderMaj_ONE_2DDWave_NanoPlaceR_UnOpt_UnOrd_area.fgl": {
-      "x": 29,
-      "y": 29,
-      "size_compressed": 5131.0,
-      "size_uncompressed": 117048
+      "x": 23,
+      "y": 23,
+      "size_compressed": 4290.0,
+      "size_uncompressed": 95984
     }
   },
   {
@@ -1618,9 +1618,9 @@
   {
     "majority_5_r1_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
       "x": 9,
-      "y": 12,
-      "size_compressed": 1361.0,
-      "size_uncompressed": 23246
+      "y": 10,
+      "size_compressed": 1270.0,
+      "size_uncompressed": 20938
     }
   },
   {
@@ -1642,9 +1642,9 @@
   {
     "t_5_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
       "x": 6,
-      "y": 8,
-      "size_compressed": 914.0000000000001,
-      "size_uncompressed": 12146
+      "y": 7,
+      "size_compressed": 891.0,
+      "size_uncompressed": 11572
     }
   },
   {
@@ -1729,9 +1729,9 @@
   },
   {
     "t_5_ONE_2DDWave_NanoPlaceR_UnOpt_UnOrd_area.fgl": {
-      "x": 8,
+      "x": 7,
       "y": 8,
-      "size_compressed": 1000.0,
+      "size_compressed": 997.0,
       "size_uncompressed": 14442
     }
   },
@@ -1929,10 +1929,10 @@
   },
   {
     "parity_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 39,
-      "y": 41,
-      "size_compressed": 7248.0,
-      "size_uncompressed": 169975
+      "x": 17,
+      "y": 37,
+      "size_compressed": 4868.0,
+      "size_uncompressed": 108989
     }
   },
   {
@@ -3289,10 +3289,10 @@
   },
   {
     "majority_5_r1_ONE_2DDWave_NanoPlaceR_UnOpt_UnOrd_area.fgl": {
-      "x": 11,
+      "x": 10,
       "y": 11,
-      "size_compressed": 1359.0,
-      "size_uncompressed": 22960
+      "size_compressed": 1471.0,
+      "size_uncompressed": 25249
     }
   },
   {
@@ -3522,9 +3522,9 @@
   {
     "clpl_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
       "x": 6,
-      "y": 17,
-      "size_compressed": 1554.0,
-      "size_uncompressed": 27355
+      "y": 15,
+      "size_compressed": 1502.0,
+      "size_uncompressed": 25890
     }
   },
   {
@@ -4537,10 +4537,10 @@
   },
   {
     "xor5Maj_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 29,
-      "y": 39,
-      "size_compressed": 6934.0,
-      "size_uncompressed": 166426
+      "x": 32,
+      "y": 22,
+      "size_compressed": 4982.0,
+      "size_uncompressed": 113578
     }
   },
   {
@@ -4618,9 +4618,9 @@
   {
     "clpl_ONE_2DDWave_NanoPlaceR_UnOpt_UnOrd_area.fgl": {
       "x": 6,
-      "y": 20,
-      "size_compressed": 1563.0,
-      "size_uncompressed": 27071
+      "y": 18,
+      "size_compressed": 1519.0,
+      "size_uncompressed": 26470
     }
   },
   {
@@ -4721,10 +4721,10 @@
   },
   {
     "par_gen_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 7,
+      "x": 5,
       "y": 9,
-      "size_compressed": 915.0,
-      "size_uncompressed": 12677
+      "size_compressed": 842.0,
+      "size_uncompressed": 10955
     }
   },
   {
@@ -4833,10 +4833,10 @@
   },
   {
     "majority_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 10,
-      "y": 11,
-      "size_compressed": 1498.0,
-      "size_uncompressed": 26106
+      "x": 8,
+      "y": 10,
+      "size_compressed": 1256.0,
+      "size_uncompressed": 20364
     }
   },
   {
@@ -4962,9 +4962,9 @@
   {
     "b1_r2_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
       "x": 8,
-      "y": 10,
-      "size_compressed": 1287.0,
-      "size_uncompressed": 21584
+      "y": 8,
+      "size_compressed": 1015.0,
+      "size_uncompressed": 14983
     }
   },
   {
@@ -5745,10 +5745,10 @@
   },
   {
     "newtag_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 7,
-      "y": 11,
-      "size_compressed": 1203.0,
-      "size_uncompressed": 18935
+      "x": 9,
+      "y": 8,
+      "size_compressed": 1164.0,
+      "size_uncompressed": 17498
     }
   },
   {
@@ -5913,10 +5913,10 @@
   },
   {
     "1bitAdderAOIG_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 9,
-      "y": 9,
-      "size_compressed": 1100.0,
-      "size_uncompressed": 16496
+      "x": 7,
+      "y": 10,
+      "size_compressed": 1059.0,
+      "size_uncompressed": 16209
     }
   },
   {
@@ -6034,9 +6034,9 @@
   {
     "2bitAdderMaj_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
       "x": 19,
-      "y": 29,
-      "size_compressed": 4003.0,
-      "size_uncompressed": 89036
+      "y": 24,
+      "size_compressed": 4043.0,
+      "size_uncompressed": 90383
     }
   },
   {
@@ -7593,10 +7593,10 @@
   },
   {
     "xor5_r1_ONE_2DDWave_NanoPlaceR_Opt_UnOrd_area.fgl": {
-      "x": 13,
-      "y": 10,
-      "size_compressed": 1593.0,
-      "size_uncompressed": 28508
+      "x": 11,
+      "y": 9,
+      "size_compressed": 1350.0,
+      "size_uncompressed": 21882
     }
   },
   {
@@ -8459,6 +8459,14 @@
     "xor.v": {
       "size_compressed": 165.0,
       "size_uncompressed": 252
+    }
+  },
+  {
+    "b1_r2_ONE_USE_NanoPlaceR_UnOpt_UnOrd_area.fgl": {
+      "x": 12,
+      "y": 12,
+      "size_compressed": 1960.0,
+      "size_uncompressed": 38052
     }
   }
 ]
