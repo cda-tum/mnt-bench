@@ -182,7 +182,7 @@ def download_iwls93() -> Response:
             direct_passthrough=True,
         )
     except (OSError, BadZipFile):
-        abort(503, description="The benchmark archive is unavailable. Restart MNT Bench to reload it.")
+        raise abort(503, description="The benchmark archive is unavailable. Restart MNT Bench to reload it.")
 
 
 @app.get(f"{PREFIX}/preview/<name>")
