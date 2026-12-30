@@ -1857,10 +1857,10 @@
   },
   {
     "FA_ONE_2DDWave_gold_UnOpt_UnOrd_wires.fgl": {
-      "x": 8,
-      "y": 4,
-      "size_compressed": 755.0,
-      "size_uncompressed": 8858
+      "x": 11,
+      "y": 8,
+      "size_compressed": 1523.0,
+      "size_uncompressed": 27297
     }
   },
   {
@@ -2337,10 +2337,10 @@
   },
   {
     "FA_ONE_2DDWave_gold_Opt_UnOrd_wires.fgl": {
-      "x": 8,
-      "y": 4,
-      "size_compressed": 755.0,
-      "size_uncompressed": 8858
+      "x": 11,
+      "y": 8,
+      "size_compressed": 1528.0,
+      "size_uncompressed": 27297
     }
   },
   {
@@ -2610,9 +2610,9 @@
   {
     "FA_ONE_2DDWave_gold_Opt_UnOrd_area.fgl": {
       "x": 8,
-      "y": 4,
-      "size_compressed": 755.0,
-      "size_uncompressed": 8858
+      "y": 11,
+      "size_compressed": 1550.0,
+      "size_uncompressed": 28164
     }
   },
   {
@@ -3145,10 +3145,10 @@
   },
   {
     "FA_ONE_2DDWave_gold_Opt_UnOrd_acp.fgl": {
-      "x": 4,
-      "y": 8,
-      "size_compressed": 751.0,
-      "size_uncompressed": 8858
+      "x": 8,
+      "y": 12,
+      "size_compressed": 1510.0,
+      "size_uncompressed": 27022
     }
   },
   {
@@ -3570,9 +3570,9 @@
   {
     "FA_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl": {
       "x": 8,
-      "y": 4,
-      "size_compressed": 755.0,
-      "size_uncompressed": 8858
+      "y": 11,
+      "size_compressed": 1545.0,
+      "size_uncompressed": 28164
     }
   },
   {
@@ -6265,18 +6265,18 @@
   },
   {
     "FA_ONE_2DDWave_gold_UnOpt_UnOrd_crossings.fgl": {
-      "x": 4,
-      "y": 8,
-      "size_compressed": 751.0,
-      "size_uncompressed": 8858
+      "x": 9,
+      "y": 14,
+      "size_compressed": 1641.0,
+      "size_uncompressed": 31088
     }
   },
   {
     "FA_ONE_2DDWave_gold_Opt_UnOrd_crossings.fgl": {
-      "x": 4,
-      "y": 8,
-      "size_compressed": 751.0,
-      "size_uncompressed": 8858
+      "x": 9,
+      "y": 14,
+      "size_compressed": 1622.0,
+      "size_uncompressed": 30512
     }
   },
   {
@@ -6921,10 +6921,10 @@
   },
   {
     "FA_ONE_2DDWave_gold_UnOpt_UnOrd_acp.fgl": {
-      "x": 4,
-      "y": 8,
-      "size_compressed": 751.0,
-      "size_uncompressed": 8858
+      "x": 8,
+      "y": 12,
+      "size_compressed": 1494.0,
+      "size_uncompressed": 27022
     }
   },
   {
