@@ -1219,7 +1219,7 @@
     "c2670_Bestagon_ROW_ortho_Opt_Ord_none.fgl": {
       "x": 463,
       "y": 983,
-      "size_compressed": 1624956.0,
+      "size_compressed": 1624891.0,
       "size_uncompressed": 37106672
     }
   },
@@ -1691,7 +1691,7 @@
     "c2670_Bestagon_ROW_ortho_UnOpt_Ord_none.fgl": {
       "x": 537,
       "y": 1116,
-      "size_compressed": 1839869.0,
+      "size_compressed": 1839539.0,
       "size_uncompressed": 41637159
     }
   },
@@ -1811,7 +1811,7 @@
     "c2670_Bestagon_BEST.fgl": {
       "x": 392,
       "y": 919,
-      "size_compressed": 1636045.9999999998,
+      "size_compressed": 1636242.0,
       "size_uncompressed": 37175861
     }
   },
@@ -3099,8 +3099,8 @@
     "router_ONE_BEST.fgl": {
       "x": 77,
       "y": 102,
-      "size_compressed": 71488.0,
-      "size_uncompressed": 1765724
+      "size_compressed": 71517.0,
+      "size_uncompressed": 1766691
     }
   },
   {
@@ -6155,8 +6155,8 @@
     "c5315_ONE_BEST.fgl": {
       "x": 1052,
       "y": 2145,
-      "size_compressed": 9370791.0,
-      "size_uncompressed": 273958951
+      "size_compressed": 9383394.0,
+      "size_uncompressed": 274362178
     }
   },
   {

@@ -6,13 +6,14 @@ import io
 import json
 import os
 import re
+from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import cache
 from importlib import metadata
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import mkstemp
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 import humanize
@@ -27,16 +28,28 @@ if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Mapping
 
 
-# Trusted v0.3.0 release asset, shared by subsequent package releases. Never obtain this hash from the download response.
-BENCHMARK_ARCHIVE_SHA256 = "54c3d96c16be67d724037a41a463881d2f3bb64a70c95c8b7773220a4a062a98"
+# Keep the original release asset available to clients pinned to its checksum.
+BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
+BENCHMARK_ARCHIVE_SHA256 = "5d316303d09f41421d1f8213cf5582008c4e335e8e27b49821ca25ea6a8be658"
 
 
-def _archive_sha256(path: Path) -> str:
+def _same_archive(verified: os.stat_result | None, current: os.stat_result) -> bool:
+    # A copy over an existing cache entry keeps the inode. Check for in-place writes too.
+    return (
+        verified is not None
+        and os.path.samestat(verified, current)
+        and verified.st_size == current.st_size
+        and verified.st_mtime_ns == current.st_mtime_ns
+    )
+
+
+def _verified_archive(path: Path) -> os.stat_result | None:
     digest = hashlib.sha256()
     with path.open("rb") as archive:
+        info = os.fstat(archive.fileno())
         for chunk in iter(lambda: archive.read(1024 * 1024), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+    return info if digest.hexdigest() == BENCHMARK_ARCHIVE_SHA256 else None
 
 
 @cache
@@ -76,8 +89,6 @@ def _measurements(filename: str) -> tuple[int | str, int | str, int | str, int |
     note = ""
     if row["errors"]:
         note = f"{row['errors']} design-rule errors. Timing unavailable."
-        if filename == "router_ONE_BEST.fgl":
-            note += " Two disconnected inputs cause a mismatch with router.v."
     cycles = row["cycles"]
     return row["gates"], row["wires"], row["path"] or "", cycles or "", 1 / cycles if cycles else "", note
 
@@ -186,6 +197,7 @@ class Backend:
 
         self.database: pd.DataFrame | None = None
         self.mntbench_all_zip: ZipFile | None = None
+        self._verified_stat: os.stat_result | None = None
         self.layout_dimensions: list[dict[str, dict[str, int]]] | None = None
 
     def filter_database(self, benchmark_config: BenchmarkConfiguration) -> pd.DataFrame:
@@ -283,27 +295,25 @@ class Backend:
             return pd.DataFrame(columns=colnames)
         return pd.concat(selected_rows, ignore_index=True).drop_duplicates()
 
-    def generate_zip_ephemeral_chunks(
-        self,
-        filenames: list[str],
-    ) -> Iterable[bytes]:
-        """Generates the zip file for the selected benchmarks and returns a generator of the chunks.
+    def generate_zip_ephemeral_chunks(self, filenames: list[str]) -> Iterable[bytes]:
+        """Open the indexed archive before streaming, so a failed check can still return HTTP 503."""
+        stream, _ = self.open_archive()
+        return self._zip_chunks(stream, filenames)
 
-        Keyword arguments:
-        paths -- list of file paths for all selected benchmarks
-
-        Return values:
-                Generator of bytes to send to the browser
-        """
+    @staticmethod
+    def _zip_chunks(stream: BinaryIO, filenames: list[str]) -> Iterable[bytes]:
         fileobj = NoSeekBytesIO(io.BytesIO())
 
         try:
-            with ZipFile(fileobj, mode="w", compression=ZIP_DEFLATED, compresslevel=3) as zf:
+            with (
+                stream,
+                ZipFile(stream) as archive,
+                ZipFile(fileobj, mode="w", compression=ZIP_DEFLATED, compresslevel=3) as zf,
+            ):
                 for individual_file in filenames:
                     individual_file_as_path = Path(individual_file)
-                    assert self.mntbench_all_zip is not None
                     with (
-                        self.mntbench_all_zip.open(individual_file) as source,
+                        archive.open(individual_file) as source,
                         zf.open(individual_file_as_path.name, mode="w", force_zip64=True) as destination,
                     ):
                         copyfileobj(source, destination, length=1024 * 1024)
@@ -463,12 +473,27 @@ class Backend:
             none="none" in form_data,
         )
 
+    def open_archive(self) -> tuple[BinaryIO, os.stat_result]:
+        """Give each download its own file offset, even when Gunicorn preloads before forking."""
+        archive = self.mntbench_all_zip
+        if archive is None or archive.filename is None or archive.fp is None:
+            msg = "The benchmark archive is unavailable."
+            raise BadZipFile(msg)
+        with ExitStack() as stack:
+            stream = stack.enter_context(Path(archive.filename).open("rb"))
+            info = os.fstat(stream.fileno())
+            if not _same_archive(self._verified_stat, info):
+                msg = "The benchmark archive changed. Restart MNT Bench to verify it."
+                raise BadZipFile(msg)
+            stack.pop_all()  # The caller owns the verified stream.
+            return stream, info
+
     def read_mntbench_all_zip(
         self,
         target_location: str,
         skip_question: bool = False,
     ) -> bool:
-        huge_zip_path = Path(target_location) / "MNTBench_all.zip"
+        archive_path = Path(target_location).absolute() / BENCHMARK_ARCHIVE_ASSET
         expected_sizes = (
             {
                 filename: int(dimensions["size_uncompressed"])
@@ -480,13 +505,32 @@ class Backend:
         )
 
         print("Searching for local benchmarks...")
-        local_benchmarks_available = False
-        if huge_zip_path.is_file():
+        # Older versions atomically replace MNTBench_all.zip. Give a verified copy under
+        # that name its own directory entry before opening it for either download route.
+        legacy = archive_path.with_name("MNTBench_all.zip")
+        if (
+            not archive_path.exists()
+            and legacy.is_file()
+            and not legacy.is_symlink()
+            and _verified_archive(legacy) is not None
+        ):
             try:
-                if _archive_sha256(huge_zip_path) != BENCHMARK_ARCHIVE_SHA256:
+                archive_path.hardlink_to(legacy)
+            except FileExistsError:
+                pass  # Another process populated the cache. Verify its copy below.
+            except OSError as error:
+                msg = f"Could not link the verified local archive. Save it as {archive_path} for offline use."
+                raise RuntimeError(msg) from error
+
+        verified = None
+        local_benchmarks_available = False
+        if archive_path.is_file():
+            try:
+                verified = _verified_archive(archive_path)
+                if verified is None:
                     msg = "Local benchmark archive has an unexpected SHA-256 checksum."
                     raise BadZipFile(msg)
-                with ZipFile(huge_zip_path) as archive:
+                with ZipFile(archive_path) as archive:
                     archive_entries = archive.infolist()
                     archive_sizes = {info.filename: info.file_size for info in archive_entries}
                     local_benchmarks_available = bool(archive_sizes) and (
@@ -496,9 +540,7 @@ class Backend:
             except BadZipFile as error:
                 print(f"Local benchmark archive is invalid. {error}")
 
-        if local_benchmarks_available:
-            print("... found.")
-        else:
+        if not local_benchmarks_available:
             print("No benchmarks found. Querying GitHub...")
             try:
                 mntbench_module_version = metadata.version("mnt.bench")
@@ -517,14 +559,21 @@ class Backend:
                 if installed_version < release_version:
                     continue
                 asset = next(
-                    (candidate for candidate in release.get("assets", []) if candidate["name"] == "MNTBench_all.zip"),
+                    (
+                        candidate
+                        for candidate in release.get("assets", [])
+                        if candidate["name"] == BENCHMARK_ARCHIVE_ASSET
+                    ),
                     None,
                 )
                 if asset is not None:
                     matching_releases.append((release_version, release["tag_name"], asset))
 
             if not matching_releases:
-                print("No suitable benchmarks found.")
+                print(
+                    f"No compatible release contains {BENCHMARK_ARCHIVE_ASSET}. "
+                    f"Place the verified asset in {target_location} to use it offline."
+                )
                 return False
 
             _, release_tag, asset = max(matching_releases, key=lambda candidate: candidate[0])
@@ -532,16 +581,23 @@ class Backend:
             response = ""
             if not skip_question:
                 file_size = round(asset["size"] / 2**20, 2)
-                print(f"Found 'MNTBench_all.zip' ({release_tag}, {file_size} MB, {download_url})")
+                print(f"Found '{BENCHMARK_ARCHIVE_ASSET}' ({release_tag}, {file_size} MB, {download_url})")
                 response = input("Would you like to download the file? (Y/n) ")
             if not (skip_question or response.lower() == "y" or not response):
                 print("Benchmark download cancelled.")
                 return False
-            self.handle_downloading_benchmarks(target_location, download_url, expected_sizes)
+            verified = self.handle_downloading_benchmarks(target_location, download_url, expected_sizes)
 
+        archive = ZipFile(archive_path, mode="r")
+        assert archive.fp is not None
+        if not _same_archive(verified, os.fstat(archive.fp.fileno())):
+            archive.close()
+            msg = "Benchmark archive changed during verification. Restart MNT Bench to reload it."
+            raise BadZipFile(msg)
         if self.mntbench_all_zip is not None:
             self.mntbench_all_zip.close()
-        self.mntbench_all_zip = ZipFile(huge_zip_path, mode="r")
+        self.mntbench_all_zip = archive
+        self._verified_stat = verified
         return True
 
     @staticmethod
@@ -549,9 +605,9 @@ class Backend:
         target_location: str,
         download_url: str,
         expected_sizes: Mapping[str, int] | None = None,
-    ) -> None:
+    ) -> os.stat_result:
         print("Start downloading benchmarks...")
-        destination = Path(target_location) / "MNTBench_all.zip"
+        destination = Path(target_location) / BENCHMARK_ARCHIVE_ASSET
         destination.parent.mkdir(parents=True, exist_ok=True)
         descriptor, filename = mkstemp(dir=destination.parent, prefix=".MNTBench-", suffix=".zip.part")
         temporary_destination = Path(filename)
@@ -589,10 +645,12 @@ class Backend:
                 ):
                     msg = "Downloaded benchmark archive does not match this MNT Bench release."
                     raise BadZipFile(msg)
+            verified = temporary_destination.stat()
             temporary_destination.replace(destination)
         finally:
             temporary_destination.unlink(missing_ok=True)
         print(f"Download completed to {destination}. Server is starting now.")
+        return verified
 
     @staticmethod
     def read_layout_dimensions_from_json(target_location: str) -> list[dict[str, dict[str, int]]]:
@@ -640,7 +698,7 @@ class Backend:
             area = ""
 
         else:
-            msg = "Unknown file type in MNTBench_all.zip"
+            msg = f"Unknown file type in {BENCHMARK_ARCHIVE_ASSET}"
             raise RuntimeError(msg)
 
         size_uncompressed = round(layout_dimensions.get("size_uncompressed", 0))

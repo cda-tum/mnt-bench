@@ -21,6 +21,7 @@ from mnt.bench import backend as backend_module
 from mnt.bench.main import app, main
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import Iterator
 
     from flask.testing import FlaskClient
@@ -77,13 +78,13 @@ BASE_CONFIGURATION = BenchmarkConfiguration(
 
 @pytest.fixture
 def benchmark_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    with ZipFile(tmp_path / "MNTBench_all.zip", mode="w") as archive:
+    with ZipFile(tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET, mode="w") as archive:
         for filename in BENCHMARK_FILENAMES:
             archive.writestr(filename, f"fixture:{filename}")
     monkeypatch.setattr(
         backend_module,
         "BENCHMARK_ARCHIVE_SHA256",
-        hashlib.sha256((tmp_path / "MNTBench_all.zip").read_bytes()).hexdigest(),
+        hashlib.sha256((tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET).read_bytes()).hexdigest(),
     )
     return tmp_path
 
@@ -255,28 +256,138 @@ def test_read_mntbench_all_zip(benchmark_directory: Path, monkeypatch: pytest.Mo
     bench_backend = Backend()
     assert bench_backend.read_mntbench_all_zip(str(benchmark_directory), skip_question=True)
     previous_archive = bench_backend.mntbench_all_zip
-    assert bench_backend.read_mntbench_all_zip(str(benchmark_directory), skip_question=True)
+    with monkeypatch.context() as local:
+        local.chdir(benchmark_directory)
+        assert bench_backend.read_mntbench_all_zip(".", skip_question=True)
     assert previous_archive is not None
     assert previous_archive.fp is None
+    # Reopening a verified stream must work after the caller changes directory.
+    with ZipFile(BytesIO(b"".join(bench_backend.generate_zip_ephemeral_chunks(["mux21.v"])))) as archive:
+        assert archive.read("mux21.v") == b"fixture:mux21.v"
+
+
+@pytest.mark.parametrize("staged_name", ["MNTBench_repaired.zip", "MNTBench_all.zip"])
+def test_relative_archive_directory_isolated_from_legacy_updates(
+    benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch, staged_name: str
+) -> None:
+    monkeypatch.chdir(benchmark_directory)
+    folder = Path("static/files")
+    folder.mkdir(parents=True)
+    source = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    expected = source.read_bytes()
+    source.rename(folder / staged_name)
+    legacy = folder / "MNTBench_all.zip"
+    if not legacy.exists():
+        legacy.write_bytes(b"older cache")
+    monkeypatch.setattr(
+        Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
+    )
+    monkeypatch.setattr(backend_module, "handle_github_api_request", lambda _url: pytest.fail("Offline startup"))
+    Server(skip_question=True, target_location=str(folder))
+    if staged_name != legacy.name:
+        assert legacy.read_bytes() == b"older cache"
+
+    # Simulate the legacy client downloading its pinned version while this server is running.
+    replacement = folder / "legacy.part"
+    replacement.write_bytes(b"legacy download")
+    replacement.replace(legacy)
+    with app.test_client() as client, client.get("/mntbench/get_pre_gen") as response:
+        assert response.data == expected
+        assert "MNTBench_all.zip" in response.headers["Content-Disposition"]
+        data = {"button": "submit", "selectBench_1": "true", "network": "true"}
+        with ZipFile(BytesIO(client.post("/mntbench/download", data=data).data)) as filtered:
+            assert filtered.read("mux21.v") == b"fixture:mux21.v"
+
+
+def test_archive_download_uses_the_indexed_file(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    legacy = asset.rename(benchmark_directory / "MNTBench_all.zip")
+    asset.symlink_to(legacy.name)
+    monkeypatch.setattr(
+        Backend, "read_layout_dimensions_from_json", staticmethod(lambda _path: FIXTURE_LAYOUT_DIMENSIONS)
+    )
+    Server(skip_question=True, target_location=str(benchmark_directory))
+    endpoint = "/mntbench/get_pre_gen"
+    with app.test_client() as client:
+        with client.get(endpoint, headers={"Range": "bytes=4-20"}) as response:
+            assert response.status_code == 206
+            assert response.data == legacy.read_bytes()[4:21]
+            etag = response.headers["ETag"]
+        assert client.get(endpoint, headers={"If-None-Match": etag}).status_code == 304
+        replacement = benchmark_directory / "legacy.part"
+        replacement.write_bytes(b"legacy download")
+        replacement.replace(legacy)
+        assert client.get(endpoint).status_code == 503
+        selection = {"button": "submit", "selectBench_1": "true", "network": "true"}
+        assert client.post("/mntbench/download", data=selection).status_code == 503
+
+
+def test_changed_cache_stops_both_downloads(flask_client: FlaskClient, benchmark_directory: Path) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    # In-place copies also modify hard links and preserve the original file ID.
+    alias = asset.with_name("MNTBench_all.zip")
+    alias.hardlink_to(asset)
+    alias.write_bytes(b"other archive")
+    assert flask_client.get("/mntbench/get_pre_gen").status_code == 503
+    selection = {"button": "submit", "selectBench_1": "true", "network": "true"}
+    assert flask_client.post("/mntbench/download", data=selection).status_code == 503
+    asset.unlink()
+    assert flask_client.get("/mntbench/get_pre_gen").status_code == 503
+    archive = main_module.SERVER.backend.mntbench_all_zip
+    assert archive is not None
+    archive.close()
+    assert flask_client.post("/mntbench/download", data=selection).status_code == 503
+
+
+def test_archive_replaced_during_startup(benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    verify = backend_module._verified_archive
+
+    def replace_after_verification(path: Path) -> os.stat_result | None:
+        verified = verify(path)
+        replacement = path.with_suffix(".part")
+        with ZipFile(replacement, "w") as archive:
+            archive.writestr("mux21.v", "changed")
+        replacement.replace(path)
+        return verified
+
+    monkeypatch.setattr(backend_module, "_verified_archive", replace_after_verification)
+    with pytest.raises(BadZipFile, match="changed during verification"):
+        Backend().read_mntbench_all_zip(str(benchmark_directory))
+
+
+def test_offline_archive_on_filesystem_without_hardlinks(
+    benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
+    legacy = asset.rename(benchmark_directory / "MNTBench_all.zip")
+
+    def unsupported(*_args: object) -> None:
+        raise OSError
+
+    monkeypatch.setattr(Path, "hardlink_to", unsupported)
+    with pytest.raises(RuntimeError, match=r"MNTBench_repaired\.zip"):
+        Backend().read_mntbench_all_zip(str(benchmark_directory))
+    assert legacy.is_file()
 
 
 def test_invalid_local_archive_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "MNTBench_all.zip").write_bytes(b"not a zip")
+    (tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET).write_bytes(b"not a zip")
 
     def missing_package(_package: str) -> str:
         raise metadata.PackageNotFoundError
 
     monkeypatch.setattr("mnt.bench.backend.metadata.version", missing_package)
-    assert not Backend().read_mntbench_all_zip(str(tmp_path), skip_question=True)
+    with pytest.raises(RuntimeError, match=r"MNTBench_repaired\.zip"):
+        Server(target_location=str(tmp_path), skip_question=True)
     assert "Local benchmark archive is invalid." in capsys.readouterr().out
 
 
 def test_cached_archive_with_same_size_tampering_is_not_used(
     benchmark_directory: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = benchmark_directory / "MNTBench_all.zip"
+    path = benchmark_directory / backend_module.BENCHMARK_ARCHIVE_ASSET
     with ZipFile(path, mode="w") as archive:
         for filename in BENCHMARK_FILENAMES:
             archive.writestr(filename, f"Fixture:{filename}")
@@ -292,20 +403,24 @@ def test_cached_archive_with_same_size_tampering_is_not_used(
 
 @pytest.mark.parametrize("local_content", [None, "old"], ids=["empty-placeholder", "stale-archive"])
 def test_refreshes_archive_from_older_release_asset(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_content: str | None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_content: str | None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     download_urls: list[str] = []
     with ZipFile(tmp_path / "MNTBench_all.zip", mode="w") as archive:
         if local_content is not None:
             archive.writestr("mux21.v", local_content)
+    legacy = (tmp_path / "MNTBench_all.zip").read_bytes()
     releases = [
         {"tag_name": "not-a-version", "assets": []},
-        {"tag_name": "v0.3.10", "assets": []},
+        {
+            "tag_name": "v0.3.10",
+            "assets": [{"name": "MNTBench_all.zip", "browser_download_url": "https://example.com/legacy", "size": 42}],
+        },
         {
             "tag_name": "v0.4.0",
             "assets": [
                 {
-                    "name": "MNTBench_all.zip",
+                    "name": "MNTBench_repaired.zip",
                     "browser_download_url": "https://example.com/future-benchmarks",
                     "size": 42,
                 }
@@ -316,7 +431,7 @@ def test_refreshes_archive_from_older_release_asset(
             "assets": [
                 {"name": "notes.txt", "browser_download_url": "https://example.com/notes", "size": 1},
                 {
-                    "name": "MNTBench_all.zip",
+                    "name": "MNTBench_repaired.zip",
                     "browser_download_url": "https://example.com/benchmarks",
                     "size": 42,
                 },
@@ -326,7 +441,7 @@ def test_refreshes_archive_from_older_release_asset(
             "tag_name": "v0.3.9",
             "assets": [
                 {
-                    "name": "MNTBench_all.zip",
+                    "name": "MNTBench_repaired.zip",
                     "browser_download_url": "https://example.com/latest-benchmarks",
                     "size": 42,
                 }
@@ -344,22 +459,32 @@ def test_refreshes_archive_from_older_release_asset(
     expected_size = len(b"fixture:mux21.v")
     bench_backend.layout_dimensions = [{"mux21.v": {"size_uncompressed": expected_size}}]
 
-    def download(target_location: str, download_url: str, expected_sizes: dict[str, int] | None) -> None:
+    def download(target_location: str, download_url: str, expected_sizes: dict[str, int] | None) -> os.stat_result:
         download_urls.append(download_url)
         assert expected_sizes == {"mux21.v": expected_size}
-        with ZipFile(Path(target_location) / "MNTBench_all.zip", mode="w") as archive:
+        path = Path(target_location) / backend_module.BENCHMARK_ARCHIVE_ASSET
+        with ZipFile(path, mode="w") as archive:
             archive.writestr("mux21.v", "fixture:mux21.v")
+        return path.stat()
 
     monkeypatch.setattr(bench_backend, "handle_downloading_benchmarks", download)
+    if local_content is not None:
+        monkeypatch.setattr("builtins.input", lambda _prompt: "n")
+        assert not bench_backend.read_mntbench_all_zip(str(tmp_path))
+        assert "MNTBench_repaired.zip" in capsys.readouterr().out
+        with ZipFile(tmp_path / "MNTBench_all.zip") as previous:
+            assert previous.read("mux21.v") == local_content.encode()
+
     assert bench_backend.read_mntbench_all_zip(str(tmp_path), skip_question=True)
     assert download_urls == ["https://example.com/latest-benchmarks"]
+    assert (tmp_path / "MNTBench_all.zip").read_bytes() == legacy
 
 
 @pytest.mark.parametrize("trusted_download", [False, True], ids=["checksum-mismatch", "entry-size-mismatch"])
 def test_download_rejects_mismatched_archive_without_replacing_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trusted_download: bool
 ) -> None:
-    destination = tmp_path / "MNTBench_all.zip"
+    destination = tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET
     with ZipFile(destination, mode="w") as archive:
         archive.writestr("mux21.v", "current")
     original_archive = destination.read_bytes()
@@ -435,8 +560,8 @@ def test_overlapping_downloads_use_private_temporary_files(tmp_path: Path, monke
 
     monkeypatch.setattr("mnt.bench.backend.requests.get", response)
     Backend.handle_downloading_benchmarks(str(tmp_path), "https://example.com/first")
-    assert (tmp_path / "MNTBench_all.zip").read_bytes() == payload
-    assert list(tmp_path.iterdir()) == [tmp_path / "MNTBench_all.zip"]
+    assert (tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET).read_bytes() == payload
+    assert list(tmp_path.iterdir()) == [tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET]
 
 
 def test_filter_multiple_algorithms(initialized_backend: Backend) -> None:
@@ -502,9 +627,15 @@ def test_filter_empty_database_and_selection(initialized_backend: Backend) -> No
 
 
 def test_streaming_zip(initialized_backend: Backend, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Preloaded Gunicorn workers share the offset of the original file descriptor.
     assert initialized_backend.mntbench_all_zip is not None
     monkeypatch.setattr(
         initialized_backend.mntbench_all_zip,
+        "open",
+        lambda *_args, **_kwargs: pytest.fail("Downloads must not read from the inherited archive stream."),
+    )
+    monkeypatch.setattr(
+        ZipFile,
         "read",
         lambda *_args, **_kwargs: pytest.fail("Archive members must be streamed instead of read into memory."),
     )
@@ -517,7 +648,8 @@ def test_streaming_zip(initialized_backend: Backend, monkeypatch: pytest.MonkeyP
     with ZipFile(BytesIO(archive_bytes)) as archive:
         assert archive.namelist() == selected_files
         for filename in selected_files:
-            assert archive.read(filename) == f"fixture:{filename}".encode()
+            with archive.open(filename) as member:
+                assert member.read() == f"fixture:{filename}".encode()
 
     with pytest.raises(KeyError):
         list(initialized_backend.generate_zip_ephemeral_chunks(["not_existing_file.fgl"]))
@@ -860,14 +992,14 @@ def test_cli_starts_server_with_defaults(tmp_path: Path, monkeypatch: pytest.Mon
 def test_packaged_layout_measurements() -> None:
     backend = Backend()
     backend.layout_dimensions = Backend.read_layout_dimensions_from_json(TARGET_LOCATION)
-    filenames = [
-        "mux21_ONE_BEST.fgl",
-        "xnor2_Bestagon_BEST.fgl",
-        "sin_ONE_BEST.fgl",
-        "router_ONE_BEST.fgl",
-        "c5315_ONE_BEST.fgl",
-        "mux21.v",
-    ]
+    repaired = {
+        "router_ONE_BEST.fgl": (178, 14),
+        "c5315_ONE_BEST.fgl": (3164, 43),
+        "c2670_Bestagon_BEST.fgl": (901, 37),
+        "c2670_Bestagon_ROW_ortho_Opt_Ord_none.fgl": (981, 38),
+        "c2670_Bestagon_ROW_ortho_UnOpt_Ord_none.fgl": (1113, 38),
+    }
+    filenames = ["mux21_ONE_BEST.fgl", "xnor2_Bestagon_BEST.fgl", "sin_ONE_BEST.fgl", *repaired, "mux21.v"]
     with ZipFile(BytesIO(), "w") as archive:
         for name in filenames:
             archive.writestr(name, b"")
@@ -883,10 +1015,11 @@ def test_packaged_layout_measurements() -> None:
     assert (mux["Logic Gates"], mux["Wires"], mux["Critical Path (objects)"]) == (4, 3, 6)
     assert table.loc["xnor2_Bestagon_BEST.fgl", "Wires"] == 0
     assert table.loc["sin_ONE_BEST.fgl", "Throughput (results per cycle)"] == pytest.approx(1 / 6)
-    router = table.loc["router_ONE_BEST.fgl"]
-    assert "3 design-rule errors" in router["Layout Note"]
-    assert router["Critical Path (objects)"] == router["Cycles per Result"] == ""
-    assert "cannot read" in table.loc["c5315_ONE_BEST.fgl", "Layout Note"]
+    for name, timing in repaired.items():
+        row = table.loc[name]
+        assert row["Layout Note"] == ""
+        assert (row["Critical Path (objects)"], row["Cycles per Result"]) == timing
+        assert backend_module.layout_preview_data(name)
     assert table.loc["mux21.v", "Logic Gates"] == ""
 
 
@@ -901,7 +1034,7 @@ def test_packaged_previews(monkeypatch: pytest.MonkeyPatch) -> None:
         overview = client.get("/mntbench/preview/sin_ONE_BEST.fgl").get_json()
         assert overview["step"] > 1
         assert len(overview["tiles"]) <= 96**2
-        for name in ("mux21.v", "unknown.fgl", "c5315_ONE_BEST.fgl"):
+        for name in ("mux21.v", "unknown.fgl"):
             assert client.get(f"/mntbench/preview/{name}").status_code == 404
 
         monkeypatch.setattr(backend_module, "BENCHMARK_ARCHIVE_SHA256", "different release")
