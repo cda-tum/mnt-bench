@@ -1609,10 +1609,10 @@
   },
   {
     "c17_ONE_2DDWave_gold_Opt_UnOrd_wires.fgl": {
-      "x": 8,
-      "y": 4,
-      "size_compressed": 742.0,
-      "size_uncompressed": 8405
+      "x": 5,
+      "y": 6,
+      "size_compressed": 722.0,
+      "size_uncompressed": 7831
     }
   },
   {
@@ -3617,10 +3617,10 @@
   },
   {
     "c17_ONE_2DDWave_gold_UnOpt_UnOrd_wires.fgl": {
-      "x": 8,
-      "y": 4,
-      "size_compressed": 746.0,
-      "size_uncompressed": 8405
+      "x": 5,
+      "y": 6,
+      "size_compressed": 718.0,
+      "size_uncompressed": 7831
     }
   },
   {
