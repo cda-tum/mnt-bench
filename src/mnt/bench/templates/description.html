@@ -46,17 +46,17 @@
         <p class="eyebrow">Two technologies</p>
         <h2 id="gate-libraries">Gate libraries</h2>
       </div>
-      <p>Benchmarks are provided for two different gate libraries.</p>
+      <p>Choose the library that matches your target technology.</p>
     </div>
     <div class="reference-grid">
       <a class="reference-card" href="https://ieeexplore.ieee.org/document/7538997/">
         <h3>QCA ONE</h3>
-        <p>Used for QCA circuits.</p>
+        <p>Quantum-dot cellular automata (QCA).</p>
         <span class="text-link">Read the paper →</span>
       </a>
       <a class="reference-card" href="https://www.cda.cit.tum.de/files/eda/2022_dac_hexagons_are_the_bestagons.pdf">
         <h3>Bestagon</h3>
-        <p>Used for SiDB circuits.</p>
+        <p>Silicon dangling bonds (SiDBs).</p>
         <span class="text-link">Read the paper →</span>
       </a>
     </div>
@@ -68,7 +68,7 @@
         <p class="eyebrow">Controlling the flow</p>
         <h2 id="clocking-schemes">Clocking schemes</h2>
       </div>
-      <p>Up to five different clocking schemes are available.</p>
+      <p>QCA ONE layouts use 2DDWave, USE, RES or ESR. Bestagon layouts use ROW.</p>
     </div>
     <div class="reference-grid">
       {% for title, filename, paper in [
@@ -101,7 +101,8 @@
         The filenames describe the configuration of each layout.
       </p>
       <p>
-        The explorer lists circuits with layouts. The
+        The explorer lists circuits with layouts. Select the same circuit entry when comparing algorithms.
+        For example, Trindade16 <code>xor2.v</code> and Fontes18 <code>xor.v</code> implement XOR with different networks. The
         <a href="{{ url_for('download_pre_gen_zip') }}">complete library ZIP</a>
         also includes 93 IWLS93 networks without layouts.
         <a href="{{ url_for('download_iwls93') }}">Download the IWLS93 Verilog files (ZIP)</a>.
@@ -132,9 +133,10 @@
         </p>
       </details>
       <p class="notice">
-        Not every benchmark is necessarily available for every possible
-        configuration of the available options. For example, for large
-        circuits, layouts using the USE clocking scheme have not been found yet.
+        Availability varies by circuit. To compare pin constraints on Bestagon layouts, select
+        <strong>Exact</strong> and <strong>Z3 (perimeter pins)</strong> for <code>xor5Maj</code>,
+        <code>majority</code>, <code>newtag</code> or <code>cm82a_5</code>. The perimeter layouts
+        allow terminals on any edge. Compare both area and throughput in the Metrics view.
       </p>
     </div>
     <div class="table-scroll" role="region" aria-label="File naming conventions" tabindex="0">
@@ -212,6 +214,7 @@
       <details class="reference-card">
         <summary>Tools</summary>
         <ul>
+          <li><a href="https://www.cda.cit.tum.de/files/eda/2024_date_mnt_bench_benchmarking_software_and_layout_libraries_for_fcn.pdf">MNT Bench · DATE 2024</a></li>
           <li><a href="https://www.cda.cit.tum.de/files/eda/2019_isvlsi_fiction_research_demo.pdf">fiction: Electronic Design Automation for Field-coupled Nanocomputing Circuits · ISVLSI 2019</a></li>
           <li><a href="https://www.cda.cit.tum.de/files/eda/2024_ieee_nano_mnt.pdf">The Munich Nanotech Toolkit (MNT) · IEEE NANO 2024</a></li>
           <li><a href="https://www.cda.cit.tum.de/files/eda/2025_ieee_nano_mnt_designer.pdf">MNT Designer: A Comprehensive Design Tool for Field-coupled Nanocomputing · IEEE NANO 2025</a></li>

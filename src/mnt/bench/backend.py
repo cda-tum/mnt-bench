@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import metadata
 from pathlib import Path
-from shutil import copyfileobj
 from tempfile import mkstemp
 from typing import TYPE_CHECKING, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
@@ -26,6 +25,8 @@ from mnt.bench.iwls93 import IWLS93_FILES
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Mapping
+
+    from _typeshed import ReadableBuffer
 
 
 # Keep the original release asset available to clients pinned to its checksum.
@@ -301,91 +302,55 @@ class Backend:
 
     @staticmethod
     def _zip_chunks(stream: BinaryIO, filenames: list[str]) -> Iterable[bytes]:
-        fileobj = NoSeekBytesIO(io.BytesIO())
-
-        try:
-            with (
-                stream,
-                ZipFile(stream) as archive,
-                ZipFile(fileobj, mode="w", compression=ZIP_DEFLATED, compresslevel=3) as zf,
-            ):
-                for individual_file in filenames:
-                    individual_file_as_path = Path(individual_file)
+        block_size = 1024 * 1024
+        with stream, ZipFile(stream) as archive, _ZipBuffer() as buffer:
+            with ZipFile(buffer, "w", compression=ZIP_DEFLATED, compresslevel=3) as output:
+                for name in filenames:
                     with (
-                        archive.open(individual_file) as source,
-                        zf.open(individual_file_as_path.name, mode="w", force_zip64=True) as destination,
+                        archive.open(name) as source,
+                        output.open(Path(name).name, "w", force_zip64=True) as destination,
                     ):
-                        copyfileobj(source, destination, length=1024 * 1024)
-                    fileobj.hidden_seek(0)
-                    yield fileobj.read()
-                    fileobj.truncate_and_remember_offset(0)
-
-            fileobj.hidden_seek(0)
-            yield fileobj.read()
-        finally:
-            fileobj.close()
+                        while data := source.read(block_size):
+                            destination.write(data)
+                            if buffer.pending.tell() >= block_size:
+                                yield buffer.drain()
+                    yield buffer.drain()
+            yield buffer.drain()  # Central directory
 
     def get_updated_table(self, prepared_data: BenchmarkConfiguration) -> pd.DataFrame:
-        """
-        Get an updated table based on the provided prepared data.
-
-        Parameters:
-        - prepared_data: Filter configuration prepared from the submitted form.
-
-        Returns:
-        - pd.DataFrame: The updated table after applying filters using the filter_database method.
-        """
+        """Return the files matching a submitted selection."""
         return self.filter_database(prepared_data)
 
     @staticmethod
     def prettify_table(table: pd.DataFrame) -> pd.DataFrame:
-        """
-        Prettify the given DataFrame by replacing certain values and renaming columns.
-
-        Parameters:
-        - table (pd.DataFrame): The DataFrame to be prettified.
-
-        Returns:
-        - pd.DataFrame: The prettified DataFrame.
-        """
-        benchmark_mapping = {
-            "mux21": "MUX 2:1",
-            **_XOR_LABELS,
-            "xnor2": "XNOR",
-            "ha": "Half Adder",
-            "fa": "Full Adder",
-            "par_gen": "Parity Generator",
-            "par_check": "Parity Check",
-        }
-        table.replace({"benchmark": benchmark_mapping}, inplace=True)
-
-        level_mapping = {"gate": "Gate-level", "network": "Network"}
-        table.replace({"level": level_mapping}, inplace=True)
-
-        library_mapping = {"one": "QCA ONE", "bestagon": "Bestagon"}
-        table.replace({"library": library_mapping}, inplace=True)
-
-        clocking_scheme_mapping = {"2ddwave": "2DDWave", "use": "USE", "res": "RES", "esr": "ESR", "row": "ROW"}
-        table.replace({"clocking_scheme": clocking_scheme_mapping}, inplace=True)
-
-        physical_design_algorithm_mapping = {"nanoplacer": "NanoPlaceR", "z3-perimeter": "Z3 (perimeter pins)"}
-        table.replace({"physical_design_algorithm": physical_design_algorithm_mapping}, inplace=True)
-
-        opt_mapping = {"opt": "✓", "unopt": "✗"}
-        table.replace({"optimized": opt_mapping}, inplace=True)
-
-        ord_mapping = {"ord": "✓", "unord": "✗"}
-        table.replace({"ordered": ord_mapping}, inplace=True)
-
-        cost_mapping = {
-            "area": "Area",
-            "wires": "#Wires",
-            "crossings": "#Crossings",
-            "acp": "Area-Crossing Product",
-            "none": "✗",
-        }
-        table.replace({"cost": cost_mapping}, inplace=True)
-
+        """Format a selection in place for the viewer and table exports."""
+        table.replace(
+            {
+                "benchmark": {
+                    "mux21": "MUX 2:1",
+                    **_XOR_LABELS,
+                    "xnor2": "XNOR",
+                    "ha": "Half Adder",
+                    "fa": "Full Adder",
+                    "par_gen": "Parity Generator",
+                    "par_check": "Parity Check",
+                },
+                "level": {"gate": "Gate-level", "network": "Network"},
+                "library": {"one": "QCA ONE", "bestagon": "Bestagon"},
+                "clocking_scheme": {"2ddwave": "2DDWave", "use": "USE", "res": "RES", "esr": "ESR", "row": "ROW"},
+                "physical_design_algorithm": {"nanoplacer": "NanoPlaceR", "z3-perimeter": "Z3 (perimeter pins)"},
+                "optimized": {"opt": "✓", "unopt": "✗"},
+                "ordered": {"ord": "✓", "unord": "✗"},
+                "cost": {
+                    "area": "Area",
+                    "wires": "#Wires",
+                    "crossings": "#Crossings",
+                    "acp": "Area-Crossing Product",
+                    "none": "✗",
+                },
+            },
+            inplace=True,
+        )
         table["size_compressed"] = table["size_compressed"].apply(humanize.naturalsize)
         table["size_uncompressed"] = table["size_uncompressed"].apply(humanize.naturalsize)
 
@@ -411,19 +376,11 @@ class Backend:
 
     @staticmethod
     def get_selected_file_paths(table: pd.DataFrame) -> list[str]:
-        """
-        Get a list of selected file paths from the given DataFrame.
-
-        Parameters:
-        - table (pd.DataFrame): The DataFrame containing a column named 'filename'.
-
-        Returns:
-        - List[str]: A list of file paths extracted from the 'filename' column.
-        """
+        """Return archive member names in selection order."""
         return [str(item) for item in table["filename"].to_list()]
 
     def init_database(self) -> bool:
-        """Generates the database and saves it into a global variable."""
+        """Index the verified archive for filtering and export."""
 
         assert self.mntbench_all_zip is not None
 
@@ -439,7 +396,7 @@ class Backend:
 
     @staticmethod
     def prepare_form_input(form_data: Mapping[str, str]) -> BenchmarkConfiguration:
-        """Formats the formData extracted from the user's inputs."""
+        """Read circuit identifiers and checked options from the submitted form."""
         indices_benchmarks = []
         for key in form_data:
             if key.startswith("selectBench_"):
@@ -663,17 +620,8 @@ class Backend:
             return []
 
     def parse_data(self, filename: str) -> ParsedBenchmarkName:
-        """Extracts the necessary information from a given filename.
-
-        Args:
-        backend: The backend object containing layout dimensions.
-        filename (str): The name of the file.
-
-        Returns:
-        ParsedBenchmarkName: Parsed data extracted from the filename.
-        """
-        layout_dimensions: Any = next((entry for entry in self.layout_dimensions if filename in entry), {})  # type: ignore[union-attr]
-        layout_dimensions = layout_dimensions.get(filename, {})
+        """Parse a network or layout filename and look up its dimensions and file sizes."""
+        layout_dimensions = next((entry[filename] for entry in self.layout_dimensions or () if filename in entry), {})
 
         if filename.endswith(".fgl"):
             is_best_fgl = filename.lower().endswith("_best.fgl")
@@ -720,36 +668,20 @@ class Backend:
         )
 
 
-class NoSeekBytesIO:
-    def __init__(self, fp: io.BytesIO) -> None:
-        self.fp = fp
-        self.deleted_offset = 0
+class _ZipBuffer(io.RawIOBase):
+    """Let zipfile track the output offset while we drain this non-seekable stream."""
 
-    def write(self, b: bytes) -> int:
-        return self.fp.write(b)
+    def __init__(self) -> None:
+        super().__init__()
+        self.pending = io.BytesIO()
 
-    def tell(self) -> int:
-        return self.deleted_offset + self.fp.tell()
+    def write(self, data: ReadableBuffer, /) -> int:
+        return self.pending.write(data)
 
-    def seekable(self) -> bool:
-        return False
-
-    def hidden_seek(self, offset: int, start_point: int = io.SEEK_SET) -> int:
-        return self.fp.seek(offset, start_point)
-
-    def truncate_and_remember_offset(self, size: int | None) -> int:
-        self.deleted_offset += self.fp.tell()
-        self.fp.seek(0)
-        return self.fp.truncate(size)
-
-    def close(self) -> None:
-        return self.fp.close()
-
-    def read(self) -> bytes:
-        return self.fp.read()
-
-    def flush(self) -> None:
-        return self.fp.flush()
+    def drain(self) -> bytes:
+        chunk = self.pending.getvalue()
+        self.pending = io.BytesIO()
+        return chunk
 
 
 def parse_benchmark_id_from_form_key(k: str) -> int | bool:
@@ -771,13 +703,7 @@ _METRIC_COLUMNS = {
 
 
 def create_database(backend: Backend, zip_file: ZipFile) -> pd.DataFrame:
-    """Creates the database based on the provided directories.
-    Keyword arguments:
-    backend -- website backend
-    zip_file -- zip containing all .fgl and .v files
-    Return values:
-    database -- database containing all available benchmarks
-    """
+    """Combine the archive inventory with the packaged layout measurements."""
     rows_list = []
 
     for filename in zip_file.namelist():

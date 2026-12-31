@@ -16,7 +16,7 @@
   </section>
   <div class="library-stats" aria-label="Library at a glance">
     <div>{{ icon('layers') }} <strong>{{ "{:,}".format(library_stats.layouts) }}</strong><span>circuit layouts</span></div>
-    <div>{{ icon('circuit') }} <strong>{{ library_stats.functions }}</strong><span>benchmark functions</span></div>
+    <div>{{ icon('circuit') }} <strong>{{ library_stats.functions }}</strong><span>benchmark circuits</span></div>
     <div>{{ icon('grid') }} <strong>2</strong><span>gate libraries</span></div>
     <a href="{{ url_for('download_pre_gen_zip') }}">{{ icon('download') }}<span>Get the complete library</span>{{ icon('arrow') }}</a>
   </div>
@@ -107,7 +107,7 @@
           {% endfor %}
           <p id="no-circuits" class="empty-circuits" hidden>No circuits match your search. Try a function such as “adder” or “xor”.</p>
         </div>
-        <div class="selection-footer"><span><strong id="selected-functions">{{ library_stats.functions }}</strong> functions selected across the library</span><button type="button" id="clear-circuits" class="text-button">Clear selection</button></div>
+        <div class="selection-footer"><span><strong id="selected-functions">{{ library_stats.functions }}</strong> circuits selected across the library</span><button type="button" id="clear-circuits" class="text-button">Clear selection</button></div>
       </section>
 
       <section class="panel results-panel" aria-labelledby="results-heading">
@@ -144,11 +144,11 @@
         </div>
         <div class="download-summary">
           <span>
-            {{ icon('layers') }} ZIP estimate <strong id="compressed-size">—</strong>
+            {{ icon('layers') }} Catalogue estimate <strong id="compressed-size">—</strong>
             <span class="summary-divider">/</span>
             <span><span id="uncompressed-size">—</span> uncompressed</span>
           </span>
-          <span>All matching files are included in your download.</span>
+          <span>Selected files are recompressed, so the ZIP may be larger.</span>
         </div>
       </section>
       <noscript><p class="notice">Enable JavaScript for live filtering and the results table. You can also <a href="{{ url_for('download_pre_gen_zip') }}">download the complete library</a>.</p></noscript>

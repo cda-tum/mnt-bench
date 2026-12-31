@@ -113,7 +113,7 @@ def download_pre_gen_zip() -> Response:
 
 @app.route(f"{PREFIX}/download", methods=["POST", "GET"])
 def download_data() -> str | Response:
-    """Triggers the downloading process of all benchmarks according to the user's input."""
+    """Download matching files as a ZIP or export the selection as a table."""
     if request.method == "POST":
         selected_action = request.form["button"]
         if selected_action == "submit":
@@ -149,10 +149,8 @@ def download_data() -> str | Response:
                 raw_table = SERVER.backend.get_updated_table(prepared_data)
                 table = SERVER.backend.prettify_table(raw_table)
 
-                # Get the selected format from the form
                 format_type = request.form["format"]
 
-                # Convert DataFrame to the selected format
                 if format_type == "csv":
                     content_type = "text/csv"
                     file_extension = "csv"
@@ -160,19 +158,16 @@ def download_data() -> str | Response:
                 elif format_type == "excel":
                     content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     file_extension = "xlsx"
-                    # Use BytesIO to create an in-memory Excel file
                     excel_file = io.BytesIO()
-                    table.to_excel(excel_file, index=False, engine="openpyxl")  # Specify the engine as openpyxl
+                    table.to_excel(excel_file, index=False, engine="openpyxl")
                     file_data = excel_file.getvalue()
                 elif format_type in {"jsonl", "json"}:  # Older forms submit "json" for JSON Lines.
                     content_type = "application/x-ndjson"
                     file_extension = "jsonl"
                     file_data = table.to_json(orient="records", lines=True)
                 else:
-                    e = f"Unsupported format: {format_type}"
-                    return render_template("error.html", error_message=str(e))
+                    return render_template("error.html", error_message=f"Unsupported format: {format_type}")
 
-                # Set up the response
                 response = make_response(file_data)
                 response.headers["Content-Type"] = content_type
                 response.headers["Content-Disposition"] = f"attachment; filename=table.{file_extension}"
@@ -217,33 +212,30 @@ def layout_preview(name: str) -> Response:
 
 @app.route(f"{PREFIX}/legal")
 def legal() -> str:
-    """Return the legal.html file."""
+    """Show the legal notice."""
     return render_template("legal.html")
 
 
 @app.route(f"{PREFIX}/description")
 def description() -> str:
-    """Return the description.html file in which the file formats are described."""
+    """Explain the benchmark collections, layout formats and port mappings."""
     return render_template("description.html")
 
 
 @app.route(f"{PREFIX}/get_num_benchmarks", methods=["POST"])
 def get_num_benchmarks() -> Response:
-    data = request.form
-    prepared_data = SERVER.backend.prepare_form_input(data)
-    raw_table = SERVER.backend.get_updated_table(prepared_data)
-    size_compressed = humanize.naturalsize(raw_table["size_compressed"].sum())
-    size_uncompressed = humanize.naturalsize(raw_table["size_uncompressed"].sum())
-    table = SERVER.backend.prettify_table(raw_table)
-
-    return jsonify(
-        {
-            "num_selected": len(raw_table),
-            "table": table.to_html(classes="data", header="true", index=False),
-            "size_compressed": size_compressed,
-            "size_uncompressed": size_uncompressed,
-        }
-    )
+    """Return file counts and estimated sizes with the selection as rows or an HTML table."""
+    prepared_data = SERVER.backend.prepare_form_input(request.form)
+    selection = SERVER.backend.get_updated_table(prepared_data)
+    summary = {
+        "num_selected": len(selection),
+        "size_compressed": humanize.naturalsize(selection["size_compressed"].sum()),
+        "size_uncompressed": humanize.naturalsize(selection["size_uncompressed"].sum()),
+    }
+    table = SERVER.backend.prettify_table(selection)
+    if request.args.get("format") == "rows":
+        return jsonify(**summary, headers=table.columns.tolist(), rows=table.astype(str).values.tolist())
+    return jsonify(**summary, table=table.to_html(classes="data", index=False))
 
 
 def start_server(
@@ -265,7 +257,6 @@ def start_server(
         "To stop it, interrupt the process (for example, with Ctrl+C).\n",
     )
 
-    # This line avoid the startup-message from flask
     cli.show_server_banner = lambda *_args: None
 
     if not activate_logging:
