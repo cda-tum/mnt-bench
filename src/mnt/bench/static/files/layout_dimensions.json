@@ -7797,8 +7797,8 @@
   },
   {
     "c2670.v": {
-      "size_compressed": 7553.000000000001,
-      "size_uncompressed": 29217
+      "size_compressed": 7665.0,
+      "size_uncompressed": 31607
     }
   },
   {
@@ -7839,8 +7839,8 @@
   },
   {
     "xor2.v": {
-      "size_compressed": 120.00000000000001,
-      "size_uncompressed": 170
+      "size_compressed": 107.0,
+      "size_uncompressed": 166
     }
   },
   {
@@ -7875,8 +7875,8 @@
   },
   {
     "c1908.v": {
-      "size_compressed": 3946.0,
-      "size_uncompressed": 15009
+      "size_compressed": 3993.0,
+      "size_uncompressed": 15635
     }
   },
   {
@@ -7887,8 +7887,8 @@
   },
   {
     "c880.v": {
-      "size_compressed": 3256.9999999999995,
-      "size_uncompressed": 12271
+      "size_compressed": 3280.0,
+      "size_uncompressed": 13081
     }
   },
   {
@@ -7929,8 +7929,8 @@
   },
   {
     "c432.v": {
-      "size_compressed": 2075.0,
-      "size_uncompressed": 7539
+      "size_compressed": 2100.0,
+      "size_uncompressed": 8023
     }
   },
   {
@@ -8031,8 +8031,8 @@
   },
   {
     "c6288.v": {
-      "size_compressed": 22332.0,
-      "size_uncompressed": 91916
+      "size_compressed": 22391.0,
+      "size_uncompressed": 93226
     }
   },
   {
@@ -8079,8 +8079,8 @@
   },
   {
     "c5315.v": {
-      "size_compressed": 17844.0,
-      "size_uncompressed": 70013
+      "size_compressed": 18092.0,
+      "size_uncompressed": 73937
     }
   },
   {
@@ -8110,7 +8110,7 @@
   {
     "c17.v": {
       "size_compressed": 151.0,
-      "size_uncompressed": 271
+      "size_uncompressed": 309
     }
   },
   {
@@ -8295,8 +8295,8 @@
   },
   {
     "c7552.v": {
-      "size_compressed": 21256.0,
-      "size_uncompressed": 83843
+      "size_compressed": 21357.0,
+      "size_uncompressed": 86497
     }
   },
   {
@@ -8313,8 +8313,8 @@
   },
   {
     "c499.v": {
-      "size_compressed": 3777.0,
-      "size_uncompressed": 14631
+      "size_compressed": 3864.0,
+      "size_uncompressed": 15387
     }
   },
   {
@@ -8373,14 +8373,14 @@
   },
   {
     "c1355.v": {
-      "size_compressed": 4687.0,
-      "size_uncompressed": 18626
+      "size_compressed": 4715.0,
+      "size_uncompressed": 19382
     }
   },
   {
     "c3540.v": {
-      "size_compressed": 10255.0,
-      "size_uncompressed": 37973
+      "size_compressed": 10316.0,
+      "size_uncompressed": 39177
     }
   },
   {
