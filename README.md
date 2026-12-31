@@ -139,7 +139,9 @@ This first searches for the most recent version of the benchmark files on GitHub
 The archive is stored in `~/.mntbench` by default. Afterwards, the webserver is started locally.
 The package includes an empty `MNTBench_all.zip` placeholder. The viewer downloads `MNTBench_repaired.zip` from the
 newest compatible release and caches it under the same name. This archive corrects the QCA ONE layouts for
-`router` and `c5315` and three Bestagon layouts for `c2670`. It retains the original FGL format and tile dimensions.
+`router` and `c5315` and three Bestagon layouts for `c2670`. These five repairs retain their original tile dimensions.
+The eight GOLD full-adder layouts for ONE use the same 15-gate network as Exact. They need more tiles than
+the older layouts because ONE implements XOR using AND, OR and inverters. All layouts retain the original FGL format.
 If you have the original archive, the first launch downloads the corrected copy (about 1.8 GB).
 For offline use, place `MNTBench_repaired.zip` in a directory and run `mnt-bench --target-location /path/to/directory`.
 The viewer verifies this file in place and leaves an older `MNTBench_all.zip` in that directory untouched.
