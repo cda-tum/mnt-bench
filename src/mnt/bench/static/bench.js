@@ -264,7 +264,7 @@
     const version = requestVersion;
     requestController = new AbortController();
     try {
-      const response = await fetch(form.dataset.summaryUrl, {
+      const response = await fetch(form.dataset.summaryUrl + "?format=rows", {
         method: "POST",
         body: new FormData(form),
         signal: requestController.signal,
@@ -272,11 +272,8 @@
       if (!response.ok) throw new Error("Could not load benchmarks");
       const result = await response.json();
       if (version !== requestVersion) return;
-      const table = new DOMParser().parseFromString(result.table, "text/html").querySelector("table");
-      if (!table) throw new Error("Missing benchmark table");
-      headers = Array.from(table.querySelectorAll("thead th"), (cell) => cell.textContent);
-      records = Array.from(table.querySelectorAll("tbody tr"), (row) =>
-        Array.from(row.querySelectorAll("td"), (cell) => cell.textContent));
+      headers = result.headers;
+      records = result.rows;
       currentPage = 0;
       sortResults();
       byId("result-count").textContent = result.num_selected.toLocaleString();
