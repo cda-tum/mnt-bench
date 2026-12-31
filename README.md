@@ -28,6 +28,8 @@ So far, the functions from the following benchmark sets are implemented and prov
 3. [ISCAS85](https://www.researchgate.net/publication/273775783_A_neutral_netlist_of_10_combinational_benchmark_circuits_and_a_targeted_translator_in_FORTRAN)
 4. [EPFL](https://www.epfl.ch/labs/lsi/page-102566-en-html/benchmarks/)
 
+Trindade16 (`xor2.v`) and Fontes18 (`xor.v`) implement XOR with different gate networks. Select the corresponding XOR entry to download its source and layouts together.
+
 ## Compare layouts
 
 In the viewer, choose **Metrics** to sort layouts by logic gates, wires, critical path or throughput. The critical path counts objects along the longest path to an output, including wires and terminals. Throughput is the number of results per clock cycle. The table downloads include both the rate and the number of cycles per result.

@@ -42,7 +42,7 @@
       </details>
       <div class="best-layout-option">
         <label for="best-layout"><span>{{ icon('layers') }} BEST layouts only</span><input id="best-layout" name="best-layout" type="checkbox" value="true" role="switch"></label>
-        <p>One layout marked BEST in the archive per function and gate library.</p>
+        <p>One layout marked BEST per function and gate library, where available.</p>
       </div>
       <details class="filter-section" open>
         <summary>Clocking scheme {{ icon('chevron') }}</summary>
@@ -96,7 +96,7 @@
             <div class="collection-heading"><label><input type="checkbox" data-group="{{ key }}" checked><strong>{{ title }}</strong><span>{{ description }}</span></label><span class="group-count">{{ benchmarks|length }} / {{ benchmarks|length }}</span></div>
             <div class="circuit-chips">
               {% for benchmark in benchmarks %}
-              <label class="circuit-chip" data-circuit-name="{{ benchmark.name|lower }} {{ benchmark.filename|lower }}">
+              <label class="circuit-chip" data-circuit-name="{{ benchmark.name|lower }} {{ benchmark.filename|lower }}.v">
                 <input type="checkbox" name="selectBench_{{ benchmark.id }}" id="selectBench_{{ benchmark.id }}" value="{{ benchmark.name }}" data-circuit-group="{{ key }}" checked>
                 <span>{{ icon('check') }}{{ benchmark.name }}</span>
               </label>

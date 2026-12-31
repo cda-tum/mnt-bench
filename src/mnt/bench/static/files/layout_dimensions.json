@@ -8454,5 +8454,11 @@
       "size_compressed": 993.0,
       "size_uncompressed": 4475
     }
+  },
+  {
+    "xor.v": {
+      "size_compressed": 165.0,
+      "size_uncompressed": 252
+    }
   }
 ]

@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 # Keep the original release asset available to clients pinned to its checksum.
 BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
-BENCHMARK_ARCHIVE_SHA256 = "b3804b3fbbfe58b97eb940ebf98d7c6e214b0c868271944d7da42f8577a0f7b7"
+BENCHMARK_ARCHIVE_SHA256 = "e82fdbec65b8056ce27427bd55b6075ecc6004743daff96945d7e0ad853bacee"
 
 
 def _same_archive(verified: os.stat_result | None, current: os.stat_result) -> bool:
@@ -137,12 +137,15 @@ class ParsedBenchmarkName:
     filename: str
 
 
+_XOR_LABELS = {"xor2": "XOR (Trindade16)", "xor": "XOR (Fontes18)"}
+
+
 class Backend:
     def __init__(self) -> None:
         self.iwls93_files = IWLS93_FILES
         self.trindade = [
             {"name": "Multiplexer 2:1", "id": "1", "filename": "mux21"},
-            {"name": "XOR", "id": "2", "filename": "xor2"},
+            {"name": _XOR_LABELS["xor2"], "id": "2", "filename": "xor2"},
             {"name": "XNOR", "id": "3", "filename": "xnor2"},
             {"name": "Half Adder", "id": "4", "filename": "ha"},
             {"name": "Full Adder", "id": "5", "filename": "fa"},
@@ -161,6 +164,7 @@ class Backend:
             {"name": "1bitAdderAOIG", "id": "15", "filename": "1bitadderaoig"},
             {"name": "1bitAdderMaj", "id": "16", "filename": "1bitaddermaj"},
             {"name": "2bitAdderMaj", "id": "17", "filename": "2bitaddermaj"},
+            {"name": _XOR_LABELS["xor"], "id": "44", "filename": "xor"},
             {"name": "XOR5Maj", "id": "18", "filename": "xor5maj"},
             {"name": "xor5_r1", "id": "19", "filename": "xor5_r1"},
             {"name": "cm82a_5", "id": "20", "filename": "cm82a_5"},
@@ -206,20 +210,13 @@ class Backend:
         if self.database is None or self.database.empty:
             return pd.DataFrame(columns=colnames)
 
-        selected_benchmarks = []
-        for identifier in benchmark_config.indices_benchmarks:
-            if 1 <= identifier <= len(self.trindade):
-                selected_benchmarks.append(self.trindade[identifier - 1]["filename"])
-            elif 1 <= identifier <= len(self.trindade) + len(self.fontes):
-                selected_benchmarks.append(self.fontes[identifier - 1 - len(self.trindade)]["filename"])
-            elif 1 <= identifier <= len(self.trindade) + len(self.fontes) + len(self.iscas):
-                selected_benchmarks.append(
-                    self.iscas[identifier - 1 - len(self.trindade) - len(self.fontes)]["filename"]
-                )
-            elif 1 <= identifier <= len(self.trindade) + len(self.fontes) + len(self.iscas) + len(self.epfl):
-                selected_benchmarks.append(
-                    self.epfl[identifier - 1 - len(self.trindade) - len(self.fontes) - len(self.iscas)]["filename"]
-                )
+        selected_ids = {str(identifier) for identifier in benchmark_config.indices_benchmarks}
+        selected_benchmarks = [
+            entry["filename"]
+            for collection in (self.trindade, self.fontes, self.iscas, self.epfl)
+            for entry in collection
+            if entry["id"] in selected_ids
+        ]
 
         matching_benchmarks = self.database[self.database["benchmark"].isin(selected_benchmarks)]
         selected_rows: list[pd.DataFrame] = []
@@ -351,7 +348,7 @@ class Backend:
         """
         benchmark_mapping = {
             "mux21": "MUX 2:1",
-            "xor2": "XOR",
+            **_XOR_LABELS,
             "xnor2": "XNOR",
             "ha": "Half Adder",
             "fa": "Full Adder",
@@ -680,8 +677,6 @@ class Backend:
             specs = filename.split(".", maxsplit=1)[0].lower().split("_")
 
             benchmark = "_".join(specs[0 : -(2 if is_best_fgl else 6)])
-            if benchmark == "xor":
-                benchmark = "xor2"
             library, clocking_scheme, *additional_specs = specs[-2:] if is_best_fgl else specs[-6:]
             if is_best_fgl:
                 # BEST identifies the selection, while the actual clock drives filters and exports.

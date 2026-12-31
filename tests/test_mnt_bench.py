@@ -180,7 +180,7 @@ def initialized_backend(benchmark_directory: Path) -> Backend:
         (
             "xor_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl",
             backend_module.ParsedBenchmarkName(
-                benchmark="xor2",
+                benchmark="xor",
                 level="gate",
                 library="one",
                 clocking_scheme="2ddwave",
@@ -564,6 +564,22 @@ def test_overlapping_downloads_use_private_temporary_files(tmp_path: Path, monke
     assert list(tmp_path.iterdir()) == [tmp_path / backend_module.BENCHMARK_ARCHIVE_ASSET]
 
 
+def test_xor_selections() -> None:
+    backend = Backend()
+    backend.layout_dimensions = []
+    suffix = "_ONE_2DDWave_gold_UnOpt_UnOrd_area.fgl"
+    with ZipFile(BytesIO(), "w") as archive:
+        for name in ("xor.v", "xor2.v", "xor" + suffix, "xor2" + suffix):
+            archive.writestr(name, b"")
+        backend.database = backend_module.create_database(backend, archive)
+
+    for identifier, stem, label in ((2, "xor2", "XOR (Trindade16)"), (44, "xor", "XOR (Fontes18)")):
+        config = replace(BASE_CONFIGURATION, indices_benchmarks=[identifier], gate=True, network=True)
+        table = backend.prettify_table(backend.get_updated_table(config))
+        assert set(table["Filename"]) == {stem + ".v", stem + suffix}
+        assert set(table["Benchmark Function"]) == {label}
+
+
 def test_filter_multiple_algorithms(initialized_backend: Backend) -> None:
     input_data = replace(
         BASE_CONFIGURATION,
@@ -691,7 +707,7 @@ def test_flask_server(flask_client: FlaskClient) -> None:
 
     html = flask_client.get("/mntbench/").get_data(as_text=True)
     for name in (
-        *(f"selectBench_{identifier}" for identifier in range(1, 44)),
+        *(f"selectBench_{identifier}" for identifier in range(1, 45)),
         "network",
         "gate",
         "one",
