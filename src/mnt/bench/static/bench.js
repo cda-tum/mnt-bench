@@ -98,6 +98,7 @@
     const orthogonal = clocks.length === 0 || checked("twoddwave") || checked("row");
     byId("ortho").disabled = !orthogonal;
     byId("gold").disabled = !orthogonal;
+    byId("perimeter").disabled = !bestagon || (clocks.length > 0 && !checked("row"));
     byId("optimization-options").disabled = !custom;
     byId("post-layout").disabled = !["ortho", "nanoplacer", "gold"].some(checked);
     byId("input-ordering").disabled = !checked("ortho");

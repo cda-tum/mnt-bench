@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 # Keep the original release asset available to clients pinned to its checksum.
 BENCHMARK_ARCHIVE_ASSET = "MNTBench_repaired.zip"
-BENCHMARK_ARCHIVE_SHA256 = "6f77fda47b3b5ead18d0d30dec746774c78ce874b79b46c5b50bcfddeb72c10b"
+BENCHMARK_ARCHIVE_SHA256 = "871a6b5fcc69e2dee0f37129f5793c7b2f6a0ac3b52aa4af34be84b92a4174bc"
 
 
 def _same_archive(verified: os.stat_result | None, current: os.stat_result) -> bool:
@@ -117,6 +117,7 @@ class BenchmarkConfiguration:
     crossings: bool
     acp: bool
     none: bool
+    perimeter: bool = False
 
 
 @dataclass
@@ -253,6 +254,7 @@ class Backend:
                     algorithm
                     for algorithm, selected in (
                         ("exact", benchmark_config.exact),
+                        ("z3-perimeter", benchmark_config.perimeter),
                         ("nanoplacer", benchmark_config.nanoplacer),
                         ("ortho", benchmark_config.ortho),
                         ("gold", benchmark_config.gold),
@@ -274,7 +276,7 @@ class Backend:
                     ]
                     for algorithm in algorithms:
                         rows = gate_rows.loc[gate_rows["physical_design_algorithm"] == algorithm]
-                        if benchmark_config.optimized and algorithm != "exact":
+                        if benchmark_config.optimized and algorithm in {"ortho", "nanoplacer", "gold"}:
                             rows = rows.loc[rows["optimized"] == "opt"]
                         if benchmark_config.ordered and algorithm == "ortho":
                             rows = rows.loc[rows["ordered"] == "ord"]
@@ -366,7 +368,7 @@ class Backend:
         clocking_scheme_mapping = {"2ddwave": "2DDWave", "use": "USE", "res": "RES", "esr": "ESR", "row": "ROW"}
         table.replace({"clocking_scheme": clocking_scheme_mapping}, inplace=True)
 
-        physical_design_algorithm_mapping = {"nanoplacer": "NanoPlaceR"}
+        physical_design_algorithm_mapping = {"nanoplacer": "NanoPlaceR", "z3-perimeter": "Z3 (perimeter pins)"}
         table.replace({"physical_design_algorithm": physical_design_algorithm_mapping}, inplace=True)
 
         opt_mapping = {"opt": "✓", "unopt": "✗"}
@@ -458,6 +460,7 @@ class Backend:
             row="row" in form_data,
             best="best-layout" in form_data,
             exact="exact" in form_data,
+            perimeter="perimeter" in form_data,
             ortho="ortho" in form_data,
             nanoplacer="nanoplacer" in form_data,
             gold="gold" in form_data,

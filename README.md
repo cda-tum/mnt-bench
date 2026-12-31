@@ -34,7 +34,9 @@ Trindade16 (`xor2.v`) and Fontes18 (`xor.v`) implement XOR with different gate n
 
 In the viewer, choose **Metrics** to sort layouts by logic gates, wires, critical path or throughput. The critical path counts objects along the longest path to an output, including wires and terminals. Throughput is the number of results per clock cycle. The table downloads include both the rate and the number of cycles per result.
 
-Select a benchmark name to preview its layout. Layouts up to 10,000 tiles show individual connections. Larger layouts use a grouped overview. All 956 layouts have timing measurements and previews.
+Select a benchmark name to preview its layout. Layouts up to 10,000 tiles show individual connections. Larger layouts use a grouped overview. All 960 layouts have timing measurements and previews.
+
+For `xor5Maj`, `majority`, `newtag` and `cm82a_5`, select **Bestagon** and **ROW**, then compare **Exact** with **Z3 (perimeter pins)**. The Z3 layouts allow inputs and outputs on any edge of a fixed grid. All four use fewer tiles. Only `xor5Maj` keeps the same throughput.
 
 ## Gate Libraries
 

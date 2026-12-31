@@ -719,6 +719,7 @@ def test_flask_server(flask_client: FlaskClient) -> None:
         "row",
         "best-layout",
         "exact",
+        "perimeter",
         "ortho",
         "nanoplacer",
         "gold",
@@ -1003,6 +1004,30 @@ def test_cli_starts_server_with_defaults(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert server_arguments == [(str(tmp_path / ".mntbench"), True, True)]
     assert run_arguments == [(True, 5001)]
+
+
+def test_perimeter_layout_selection() -> None:
+    backend = Backend()
+    backend.layout_dimensions = Backend.read_layout_dimensions_from_json(TARGET_LOCATION)
+    exact = "cm82a_5_Bestagon_ROW_exact_UnOpt_UnOrd_area.fgl"
+    perimeter = "cm82a_5_Bestagon_ROW_z3-perimeter_UnOpt_UnOrd_none.fgl"
+    with ZipFile(BytesIO(), "w") as archive:
+        archive.writestr(exact, b"")
+        archive.writestr(perimeter, b"")
+        backend.database = backend_module.create_database(backend, archive)
+
+    config = backend.prepare_form_input(
+        dict.fromkeys(("selectBench_20", "gate", "bestagon", "row", "perimeter"), "true")
+    )
+    selected = backend.get_updated_table(config)
+    assert backend.get_selected_file_paths(selected) == [perimeter]
+    row = backend.prettify_table(selected).iloc[0]
+    assert row["Physical Design Algorithm"] == "Z3 (perimeter pins)"
+    assert (row["Layout Width"], row["Layout Height"], row["Cycles per Result"]) == (4, 16, 2)
+    original = backend.get_updated_table(replace(config, perimeter=False, exact=True))
+    assert backend.get_selected_file_paths(original) == [exact]
+    mixed = backend.get_updated_table(replace(config, exact=True, gold=True, optimized=True))
+    assert set(backend.get_selected_file_paths(mixed)) == {exact, perimeter}
 
 
 def test_packaged_layout_measurements() -> None:

@@ -8468,5 +8468,37 @@
       "size_compressed": 1960.0,
       "size_uncompressed": 38052
     }
+  },
+  {
+    "cm82a_5_Bestagon_ROW_z3-perimeter_UnOpt_UnOrd_none.fgl": {
+      "x": 4,
+      "y": 16,
+      "size_compressed": 1168.0,
+      "size_uncompressed": 20300
+    }
+  },
+  {
+    "majority_Bestagon_ROW_z3-perimeter_UnOpt_UnOrd_none.fgl": {
+      "x": 3,
+      "y": 13,
+      "size_compressed": 809.0,
+      "size_uncompressed": 11137
+    }
+  },
+  {
+    "newtag_Bestagon_ROW_z3-perimeter_UnOpt_UnOrd_none.fgl": {
+      "x": 3,
+      "y": 12,
+      "size_compressed": 762.0,
+      "size_uncompressed": 10022
+    }
+  },
+  {
+    "xor5Maj_Bestagon_ROW_z3-perimeter_UnOpt_UnOrd_none.fgl": {
+      "x": 2,
+      "y": 7,
+      "size_compressed": 451.0,
+      "size_uncompressed": 3700
+    }
   }
 ]
