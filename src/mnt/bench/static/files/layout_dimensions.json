@@ -1537,10 +1537,10 @@
   },
   {
     "dec_Bestagon_BEST.fgl": {
-      "x": 344,
-      "y": 723,
-      "size_compressed": 915245.9999999999,
-      "size_uncompressed": 20594097
+      "x": 313,
+      "y": 702,
+      "size_compressed": 900824.0,
+      "size_uncompressed": 20329241
     }
   },
   {
@@ -1953,10 +1953,10 @@
   },
   {
     "i2c_Bestagon_BEST.fgl": {
-      "x": 762,
-      "y": 1624,
-      "size_compressed": 4778974.0,
-      "size_uncompressed": 108706581
+      "x": 754,
+      "y": 1618,
+      "size_compressed": 4776583.0,
+      "size_uncompressed": 108676752
     }
   },
   {

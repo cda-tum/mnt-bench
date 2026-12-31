@@ -1,4 +1,4 @@
-{"archive_sha256": "a4f738e912015aef98d12291ce75be63383657f249842cd0e3c4004c56be1532",
+{"archive_sha256": "7d3549b89b8215c8f24b58cb98b2c6b9e4c47c4023b7eaf851c0e37ab85281b9",
  "layouts": {
     "1bitAdderAOIG_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 6, "wires": 19, "path": 9, "cycles": 1, "errors": 0},
     "1bitAdderAOIG_Bestagon_ROW_exact_UnOpt_UnOrd_area.fgl": {"clocking": "ROW", "gates": 5, "wires": 19, "path": 9, "cycles": 1, "errors": 0},
@@ -440,7 +440,7 @@
     "ctrl_ONE_2DDWave_ortho_UnOpt_Ord_none.fgl": {"clocking": "2DDWAVE", "gates": 342, "wires": 22835, "path": 535, "cycles": 2, "errors": 0},
     "ctrl_ONE_2DDWave_ortho_UnOpt_UnOrd_none.fgl": {"clocking": "2DDWAVE", "gates": 409, "wires": 26396, "path": 640, "cycles": 2, "errors": 0},
     "ctrl_ONE_BEST.fgl": {"clocking": "2DDWAVE", "gates": 136, "wires": 4823, "path": 168, "cycles": 2, "errors": 0},
-    "dec_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 324, "wires": 68541, "path": 723, "cycles": 2, "errors": 0},
+    "dec_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 324, "wires": 67674, "path": 702, "cycles": 2, "errors": 0},
     "dec_Bestagon_ROW_ortho_Opt_Ord_none.fgl": {"clocking": "ROW", "gates": 324, "wires": 71891, "path": 700, "cycles": 2, "errors": 0},
     "dec_Bestagon_ROW_ortho_Opt_UnOrd_none.fgl": {"clocking": "ROW", "gates": 324, "wires": 74428, "path": 716, "cycles": 2, "errors": 0},
     "dec_Bestagon_ROW_ortho_UnOpt_Ord_none.fgl": {"clocking": "ROW", "gates": 324, "wires": 104956, "path": 891, "cycles": 2, "errors": 0},
@@ -450,7 +450,7 @@
     "dec_ONE_2DDWave_ortho_UnOpt_Ord_none.fgl": {"clocking": "2DDWAVE", "gates": 316, "wires": 102746, "path": 883, "cycles": 2, "errors": 0},
     "dec_ONE_2DDWave_ortho_UnOpt_UnOrd_none.fgl": {"clocking": "2DDWAVE", "gates": 320, "wires": 168258, "path": 1144, "cycles": 2, "errors": 0},
     "dec_ONE_BEST.fgl": {"clocking": "2DDWAVE", "gates": 316, "wires": 67886, "path": 669, "cycles": 2, "errors": 0},
-    "i2c_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 917, "wires": 361950, "path": 1622, "cycles": 30, "errors": 0},
+    "i2c_Bestagon_BEST.fgl": {"clocking": "ROW", "gates": 917, "wires": 361851, "path": 1612, "cycles": 30, "errors": 0},
     "i2c_Bestagon_ROW_ortho_Opt_Ord_none.fgl": {"clocking": "ROW", "gates": 1440, "wires": 750698, "path": 2537, "cycles": 34, "errors": 0},
     "i2c_Bestagon_ROW_ortho_Opt_UnOrd_none.fgl": {"clocking": "ROW", "gates": 1440, "wires": 763653, "path": 2629, "cycles": 27, "errors": 0},
     "i2c_Bestagon_ROW_ortho_UnOpt_Ord_none.fgl": {"clocking": "ROW", "gates": 1440, "wires": 809766, "path": 2934, "cycles": 34, "errors": 0},

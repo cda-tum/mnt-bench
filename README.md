@@ -141,7 +141,9 @@ The package includes an empty `MNTBench_all.zip` placeholder. The viewer downloa
 newest compatible release and caches it under the same name. This archive corrects the QCA ONE layouts for
 `router` and `c5315` and three Bestagon layouts for `c2670`. These five repairs retain their original tile dimensions.
 The eight GOLD full-adder layouts for ONE use the same 15-gate network as Exact. They need more tiles than
-the older layouts because ONE implements XOR using AND, OR and inverters. All layouts retain the original FGL format.
+the older layouts because ONE implements XOR using AND, OR and inverters. The Bestagon layouts for `dec` and
+`i2c` were reconstructed from their archived networks to match the published grids of 313 × 702 and 754 × 1618 tiles.
+All layouts retain the original FGL format.
 If you have the original archive, the first launch downloads the corrected copy (about 1.8 GB).
 For offline use, place `MNTBench_repaired.zip` in a directory and run `mnt-bench --target-location /path/to/directory`.
 The viewer verifies this file in place and leaves an older `MNTBench_all.zip` in that directory untouched.
